@@ -14,6 +14,8 @@
       --muted: #6b7280;
       --primary: #1d4ed8;
       --primary-hover: #1e40af;
+      --ble: #0284c7;
+      --ble-hover: #0369a1;
       --success: #15803d;
       --success-hover: #166534;
       --danger: #b91c1c;
@@ -143,6 +145,8 @@
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-ble { background: var(--ble); color: #fff; }
+    .btn-ble:hover:not(:disabled) { background: var(--ble-hover); }
     .btn-success { background: var(--success); color: #fff; }
     .btn-success:hover:not(:disabled) { background: var(--success-hover); }
     .btn-secondary { background: #e5e7eb; color: #111827; border-color: #d1d5db; }
@@ -294,6 +298,7 @@
     <h1>Espectrômetro AS7341 — UFMS</h1>
     <div class="conn-bar">
       <button id="btnConnect" class="btn-primary">Conectar USB</button>
+      <button id="btnConnectBle" class="btn-ble">Conectar BLE</button>
       <button id="btnDisconnect" class="btn-danger" disabled>Desconectar</button>
       <span id="statusBadge" class="badge">Desconectado</span>
     </div>
@@ -405,7 +410,7 @@
       </div>
 
       <details>
-        <summary>Console Serial (Diagnóstico)</summary>
+        <summary>Console de Comunicação (Diagnóstico)</summary>
         <div id="serialLog"></div>
       </details>
     </section>
@@ -457,6 +462,13 @@
 
   <script>
     const BAUD_RATE = 115200;
+    const BLE_SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+    const BLE_RX_UUID      = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+    const BLE_TX_UUID      = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+
+    const hasSerial = "serial" in navigator;
+    const hasBle    = "bluetooth" in navigator;
+    const bleDecoder = new TextDecoder();
 
     const CHANNELS = [
       { label: "415 nm", color: "#6d28d9" },
@@ -502,12 +514,17 @@
     };
 
     const state = {
+      connType: null, // 'usb' | 'ble' | null
       port: null,
       reader: null,
       keepReading: false,
+      bleDevice: null,
+      bleRxChar: null,
+      bleTxChar: null,
+      bleBuffer: "",
       writeChain: Promise.resolve(),
       busy: false,
-      activeTarget: null, // 'sample' | 'white' | 'dark'
+      activeTarget: null,
       activeBatch: [],
       activeMeta: null,
       rawAvg: null,
@@ -520,6 +537,7 @@
 
     const el = {
       btnConnect: document.getElementById("btnConnect"),
+      btnConnectBle: document.getElementById("btnConnectBle"),
       btnDisconnect: document.getElementById("btnDisconnect"),
       statusBadge: document.getElementById("statusBadge"),
       browserBanner: document.getElementById("browserBanner"),
@@ -551,11 +569,10 @@
       tableBody: document.getElementById("tableBody")
     };
 
-    if (!("serial" in navigator)) {
+    if (!hasSerial && !hasBle) {
       el.browserBanner.textContent =
-        "Este navegador não suporta Web Serial API. Abra no Google Chrome ou Microsoft Edge via HTTPS (GitHub Pages) ou localhost.";
+        "Este navegador não suporta Web Serial nem Web Bluetooth. Abra no Google Chrome ou Microsoft Edge via HTTPS (GitHub Pages) ou localhost.";
       el.browserBanner.classList.add("show");
-      el.btnConnect.disabled = true;
     }
 
     function logSerial(prefix, text) {
@@ -583,8 +600,9 @@
     }
 
     function updateButtons() {
-      const connected = state.port !== null;
-      el.btnConnect.disabled = connected || !("serial" in navigator);
+      const connected = state.connType !== null;
+      el.btnConnect.disabled = connected || !hasSerial;
+      el.btnConnectBle.disabled = connected || !hasBle;
       el.btnDisconnect.disabled = !connected;
       el.btnSample.disabled = !connected || state.busy;
       el.btnWhite.disabled = !connected || state.busy;
@@ -599,23 +617,34 @@
       el.calInfo.textContent = `Branco: ${wTxt} | Escuro: ${dTxt}`;
     }
 
-    // --- Comunicação Serial ---
+    // --- Envio unificado (USB ou BLE com fatiamento em 20 bytes) ---
     function sendLine(text) {
-      const encoder = new TextEncoder();
+      const data = new TextEncoder().encode(text + "\n");
       state.writeChain = state.writeChain.then(async () => {
-        if (!state.port || !state.port.writable) return;
-        const writer = state.port.writable.getWriter();
-        try {
-          await writer.write(encoder.encode(text + "\n"));
-          logSerial("TX ->", text);
-        } finally {
-          writer.releaseLock();
+        if (state.connType === "usb" && state.port && state.port.writable) {
+          const writer = state.port.writable.getWriter();
+          try {
+            await writer.write(data);
+            logSerial("TX ->", text);
+          } finally {
+            writer.releaseLock();
+          }
+        } else if (state.connType === "ble" && state.bleRxChar) {
+          for (let i = 0; i < data.length; i += 20) {
+            const chunk = data.slice(i, i + 20);
+            if (state.bleRxChar.writeValueWithResponse) {
+              await state.bleRxChar.writeValueWithResponse(chunk);
+            } else {
+              await state.bleRxChar.writeValue(chunk);
+            }
+          }
+          logSerial("TX(BLE) ->", text);
         }
       }).catch(err => logSerial("ERR", err.message));
     }
 
     function startMeasurement(target, lampOn) {
-      if (!state.port || state.busy) return;
+      if (!state.connType || state.busy) return;
       const gainX10 = Math.round(parseFloat(el.gain.value) * 10);
       const atime   = Math.min(256, Math.max(1, parseInt(el.atime.value, 10) || 20));
       const astep   = Math.min(65534, Math.max(1, parseInt(el.astep.value, 10) || 9999));
@@ -642,17 +671,19 @@
       try {
         msg = JSON.parse(rawLine);
       } catch {
-        return; // Ignora lixo de boot do ESP32
+        return;
       }
 
       if (msg.type === "ready" || msg.type === "pong") {
+        const via = state.connType === "ble" ? "BLE" : "USB";
         if (msg.sensor) {
-          setStatus("Conectado (AS7341 OK)", "ok");
+          setStatus(`Conectado ${via} (AS7341 OK)`, "ok");
           showBanner("");
         } else {
           setStatus("Erro no sensor", "err");
           showBanner("ESP32 conectado, mas o AS7341 não foi encontrado no I2C (SDA 21 / SCL 22).", true);
         }
+        renderAll();
         return;
       }
 
@@ -774,6 +805,7 @@
       }
     }
 
+    // --- Conexão USB (Web Serial) ---
     async function readLoop() {
       const decoder = new TextDecoder();
       let buffer = "";
@@ -792,7 +824,7 @@
           }
         } catch (err) {
           if (state.keepReading) {
-            logSerial("ERR", "Leitura interrompida: " + err.message);
+            logSerial("ERR", "Leitura USB interrompida: " + err.message);
             setStatus("Erro de leitura", "err");
             state.busy = false;
             updateButtons();
@@ -808,33 +840,111 @@
       try {
         const port = await navigator.serial.requestPort();
         await port.open({ baudRate: BAUD_RATE });
+        state.connType = "usb";
         state.port = port;
         state.keepReading = true;
         setStatus("Verificando ESP32...", "busy");
-        logSerial("SYS", `Porta aberta em ${BAUD_RATE} baud.`);
+        logSerial("SYS", `Porta USB aberta em ${BAUD_RATE} baud.`);
         updateButtons();
         readLoop();
         setTimeout(() => sendLine("PING"), 350);
       } catch (err) {
         if (err.name !== "NotFoundError") {
-          alert("Erro ao conectar: " + err.message);
+          alert("Erro ao conectar USB: " + err.message);
         }
       }
     }
 
-    async function disconnectSerial() {
-      state.keepReading = false;
+    // --- Conexão Bluetooth (Web Bluetooth / BLE) ---
+    function onBleNotify(event) {
+      state.bleBuffer += bleDecoder.decode(event.target.value, { stream: true });
+      const lines = state.bleBuffer.split("\n");
+      state.bleBuffer = lines.pop();
+      for (const rawLine of lines) {
+        handleMessage(rawLine.replace(/\r/g, "").trim());
+      }
+    }
+
+    function onBleDisconnected() {
+      if (state.connType !== "ble") return;
+      state.connType = null;
+      state.bleDevice = null;
+      state.bleRxChar = null;
+      state.bleTxChar = null;
+      state.bleBuffer = "";
       state.busy = false;
       state.activeTarget = null;
-      try {
-        if (state.reader) await state.reader.cancel();
-        await state.writeChain;
-        if (state.port) await state.port.close();
-      } catch (_) {}
-      state.port = null;
       setStatus("Desconectado");
-      logSerial("SYS", "Porta fechada.");
+      logSerial("SYS", "Conexão BLE encerrada.");
       updateButtons();
+      renderAll();
+    }
+
+    async function connectBle() {
+      try {
+        const device = await navigator.bluetooth.requestDevice({
+          filters: [{ namePrefix: "Espectrometro" }],
+          optionalServices: [BLE_SERVICE_UUID]
+        });
+
+        setStatus("Conectando BLE...", "busy");
+        device.addEventListener("gattserverdisconnected", onBleDisconnected);
+
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService(BLE_SERVICE_UUID);
+        const rxChar = await service.getCharacteristic(BLE_RX_UUID);
+        const txChar = await service.getCharacteristic(BLE_TX_UUID);
+
+        await txChar.startNotifications();
+        txChar.addEventListener("characteristicvaluechanged", onBleNotify);
+
+        state.connType = "ble";
+        state.bleDevice = device;
+        state.bleRxChar = rxChar;
+        state.bleTxChar = txChar;
+        state.bleBuffer = "";
+
+        logSerial("SYS", `BLE conectado: ${device.name}`);
+        updateButtons();
+        setTimeout(() => sendLine("PING"), 350);
+      } catch (err) {
+        setStatus("Desconectado");
+        if (err.name !== "NotFoundError") {
+          alert("Erro ao conectar BLE: " + err.message);
+        }
+      }
+    }
+
+    async function disconnectAll() {
+      const mode = state.connType;
+      state.busy = false;
+      state.activeTarget = null;
+
+      if (mode === "usb") {
+        state.keepReading = false;
+        try {
+          if (state.reader) await state.reader.cancel();
+          await state.writeChain;
+          if (state.port) await state.port.close();
+        } catch (_) {}
+        state.port = null;
+        state.connType = null;
+        setStatus("Desconectado");
+        logSerial("SYS", "Porta USB fechada.");
+        updateButtons();
+        renderAll();
+      } else if (mode === "ble") {
+        try {
+          if (state.bleTxChar) {
+            state.bleTxChar.removeEventListener("characteristicvaluechanged", onBleNotify);
+            await state.bleTxChar.stopNotifications();
+          }
+          if (state.bleDevice && state.bleDevice.gatt.connected) {
+            state.bleDevice.gatt.disconnect();
+          }
+        } catch (_) {}
+        onBleDisconnected();
+      }
     }
 
     // --- Cálculos ---
@@ -943,10 +1053,9 @@
           `<span><strong>ASTEP:</strong> ${state.lastMeta.astep}</span>` +
           `<span><strong>Leituras:</strong> ${state.lastMeta.count}</span>`;
       } else {
-        el.metaInfo.innerHTML = `<span>Hardware: ${state.port ? "aguardando medida de amostra" : "desconectado"}</span>`;
+        el.metaInfo.innerHTML = `<span>Hardware: ${state.connType ? "aguardando medida de amostra" : "desconectado"}</span>`;
       }
 
-      // Tabela: apenas base (bruto, branco, escuro) + métrica do tipo selecionado
       const rows = [
         { name: "Dado bruto", values: state.rawAvg, digits: 2, checkSat: true },
         { name: "Branco", values: state.whiteRef, digits: 2, checkSat: true },
@@ -991,7 +1100,7 @@
       renderAll();
     };
 
-    // --- Exportação CSV (Excel pt-BR) ---
+    // --- Exportação CSV ---
     function fmtPt(v, d = 5) {
       if (v === null || v === undefined || Number.isNaN(v)) return "";
       return Number(v).toFixed(d).replace(".", ",");
@@ -1075,7 +1184,8 @@
 
     // --- Eventos ---
     el.btnConnect.addEventListener("click", connectSerial);
-    el.btnDisconnect.addEventListener("click", disconnectSerial);
+    el.btnConnectBle.addEventListener("click", connectBle);
+    el.btnDisconnect.addEventListener("click", disconnectAll);
     el.btnSample.addEventListener("click", () => startMeasurement("sample", true));
     el.btnWhite.addEventListener("click", () => startMeasurement("white", true));
     el.btnDark.addEventListener("click", () => startMeasurement("dark", false));
