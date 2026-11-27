@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Espectrômetro AS7341 — UFMS</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --border: #dce1e8;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --success: #15803d;
+      --danger: #b91c1c;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+    header {
+      background: #111827;
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+    }
+    .conn-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 12px;
+      background: #374151;
+      color: #e5e7eb;
+    }
+    .badge.ok { background: #166534; color: #dcfce7; }
+    .badge.busy { background: #b45309; color: #fef3c7; }
+    .badge.err { background: #991b1b; color: #fee2e2; }
+
+    .banner {
+      display: none;
+      padding: 10px 20px;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border-bottom: 1px solid #f59e0b;
+      font-weight: 500;
+    }
+    .banner.show { display: block; }
+    .banner.error {
+      background: #fee2e2;
+      color: #991b1b;
+      border-color: #ef4444;
+    }
+
+    main {
+      max-width: 1380px;
+      margin: 16px auto;
+      padding: 0 16px 32px;
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 15px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+    .field label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 4px;
+      font-size: 12px;
+      color: #374151;
+    }
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      padding: 7px 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 14px;
+      background: #fff;
+    }
+    header select {
+      width: auto;
+      padding: 5px 8px;
+      font-size: 13px;
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0;
+      font-size: 13px;
+    }
+    .check-row input { width: auto; }
+
+    button {
+      cursor: pointer;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-weight: 600;
+      font-size: 13px;
+      transition: background 0.15s;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover:not(:disabled) { background: #166534; }
+    .btn-secondary { background: #e5e7eb; color: #111827; border-color: #d1d5db; }
+    .btn-secondary:hover:not(:disabled) { background: #d1d5db; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-block { width: 100%; margin-top: 6px; }
+
+    .btn-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+    .chart-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .chart-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 330px;
+      width: 100%;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      text-align: right;
+    }
+    th, td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th {
+      background: #f8fafc;
+      font-weight: 600;
+      color: #374151;
+    }
+    td:first-child, th:first-child {
+      text-align: left;
+      font-weight: 600;
+      position: sticky;
+      left: 0;
+      background: #fff;
+    }
+    th:first-child { background: #f8fafc; }
+    .sat { color: var(--danger); font-weight: 700; }
+
+    .meta-info {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .history-list {
+      max-height: 150px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 8px;
+      border-bottom: 1px solid #f1f5f9;
+      gap: 8px;
+    }
+    .history-item:last-child { border-bottom: none; }
+
+    details {
+      margin-top: 8px;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    #serialLog {
+      margin-top: 8px;
+      height: 140px;
+      overflow-y: auto;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      padding: 8px;
+      border-radius: 6px;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Espectrômetro AS7341 (ESP32)</h1>
+    <div class="conn-bar">
+      <label for="baudSelect" style="font-size:12px;">Baud:</label>
+      <select id="baudSelect">
+        <option value="9600" selected>9600</option>
+        <option value="38400">38400</option>
+        <option value="56000">56000</option>
+        <option value="115200">115200</option>
+      </select>
+      <button id="btnConnect" class="btn-primary">Conectar USB</button>
+      <button id="btnDisconnect" class="btn-danger" disabled>Desconectar</button>
+      <span id="statusBadge" class="badge">Desconectado</span>
+    </div>
+  </header>
+
+  <div id="browserBanner" class="banner error"></div>
+  <div id="satBanner" class="banner"></div>
+
+  <main>
+    <!-- Painel de Controle -->
+    <section class="card">
+      <h2>Configuração da Medida</h2>
+
+      <div class="field">
+        <label for="sampleName">Nome da Amostra (para histórico/CSV)</label>
+        <input type="text" id="sampleName" placeholder="Ex: Soro_01" value="Amostra_1" />
+      </div>
+
+      <div class="field">
+        <label for="modeSelect">Tipo de Medida (Q1)</label>
+        <select id="modeSelect">
+          <option value="0">Fluorescência (Amostra - Branco)</option>
+          <option value="1" selected>Transmissão / Refletância (Amostra / Branco)</option>
+          <option value="2">Absorção (-log10)</option>
+        </select>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="gainSelect">Ganho (Q2)</label>
+          <select id="gainSelect">
+            <option value="0.5">0.5x</option>
+            <option value="1">1x</option>
+            <option value="2">2x</option>
+            <option value="4">4x</option>
+            <option value="8">8x</option>
+            <option value="16">16x</option>
+            <option value="32">32x</option>
+            <option value="64">64x</option>
+            <option value="128" selected>128x</option>
+            <option value="256">256x</option>
+            <option value="512">512x</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="atimeInput">ATIME (Q3: 1–256)</label>
+          <input type="number" id="atimeInput" min="1" max="256" value="20" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="nMedidasInput">Número de Medidas (Q5: 1–50)</label>
+        <input type="number" id="nMedidasInput" min="1" max="50" value="5" />
+      </div>
+
+      <div class="check-row">
+        <input type="checkbox" id="chkUseWhite" checked />
+        <label for="chkUseWhite">Aplicar calibração de Branco no gráfico</label>
+      </div>
+      <div class="check-row">
+        <input type="checkbox" id="chkUseDark" />
+        <label for="chkUseDark">Subtrair Escuro (baseline) nos cálculos</label>
+      </div>
+
+      <button id="btnStart" class="btn-success btn-block" disabled>Iniciar Medida</button>
+
+      <div class="btn-group">
+        <button id="btnSetWhite" class="btn-secondary" disabled>Fixar Branco</button>
+        <button id="btnSetDark" class="btn-secondary" disabled>Fixar Escuro</button>
+      </div>
+
+      <div class="btn-group">
+        <button id="btnExportCsv" class="btn-secondary" disabled>Exportar CSV</button>
+        <button id="btnExportPng" class="btn-secondary">Salvar PNG</button>
+      </div>
+
+      <div style="margin-top:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:12px;">Histórico da Sessão (<span id="histCount">0</span>)</strong>
+          <button id="btnExportAll" class="btn-secondary" style="padding:4px 8px; font-size:11px;" disabled>CSV Completo</button>
+        </div>
+        <div id="historyList" class="history-list">
+          <div style="padding:8px; color:var(--muted);">Nenhuma medida salva.</div>
+        </div>
+      </div>
+
+      <details>
+        <summary>Console Serial (Diagnóstico)</summary>
+        <div id="serialLog"></div>
+      </details>
+    </section>
+
+    <!-- Painel de Gráfico e Tabela -->
+    <section class="right-col">
+      <div class="card">
+        <div class="chart-header">
+          <h2 style="margin:0; border:none; padding:0;" id="chartTitle">Espectro — Transmissão / Refletância</h2>
+          <div class="chart-controls">
+            <label><input type="radio" name="chartType" value="bar" checked /> Barras</label>
+            <label><input type="radio" name="chartType" value="line" /> Linha</label>
+            <label><input type="checkbox" id="chkShowExtra" checked /> Clear e NIR</label>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="spectrumChart"></canvas>
+        </div>
+        <div class="meta-info" id="metaInfo">
+          <span>Hardware: aguardando primeira medida</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Tabela de Dados (Média dos Canais)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Parâmetro</th>
+                <th>415 nm<br>(F1)</th>
+                <th>445 nm<br>(F2)</th>
+                <th>480 nm<br>(F3)</th>
+                <th>515 nm<br>(F4)</th>
+                <th>555 nm<br>(F5)</th>
+                <th>590 nm<br>(F6)</th>
+                <th>630 nm<br>(F7)</th>
+                <th>680 nm<br>(F8)</th>
+                <th>Clear</th>
+                <th>NIR</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const CHANNELS = [
+      { label: "415 nm", color: "#6d28d9" },
+      { label: "445 nm", color: "#2563eb" },
+      { label: "480 nm", color: "#0284c7" },
+      { label: "515 nm", color: "#10b981" },
+      { label: "555 nm", color: "#84cc16" },
+      { label: "590 nm", color: "#eab308" },
+      { label: "630 nm", color: "#f97316" },
+      { label: "680 nm", color: "#dc2626" },
+      { label: "Clear",  color: "#4b5563" },
+      { label: "NIR",    color: "#78350f" }
+    ];
+
+    const state = {
+      port: null,
+      reader: null,
+      keepReading: false,
+      writeChain: Promise.resolve(),
+      triggerQ4: 0,
+      measuring: false,
+      currentBatch: [],
+      lastMeta: null,
+      rawAvg: null,
+      whiteRef: null,
+      darkRef: null,
+      history: []
+    };
+
+    const el = {
+      baud: document.getElementById("baudSelect"),
+      btnConnect: document.getElementById("btnConnect"),
+      btnDisconnect: document.getElementById("btnDisconnect"),
+      statusBadge: document.getElementById("statusBadge"),
+      browserBanner: document.getElementById("browserBanner"),
+      satBanner: document.getElementById("satBanner"),
+      sampleName: document.getElementById("sampleName"),
+      mode: document.getElementById("modeSelect"),
+      gain: document.getElementById("gainSelect"),
+      atime: document.getElementById("atimeInput"),
+      nMedidas: document.getElementById("nMedidasInput"),
+      chkUseWhite: document.getElementById("chkUseWhite"),
+      chkUseDark: document.getElementById("chkUseDark"),
+      btnStart: document.getElementById("btnStart"),
+      btnSetWhite: document.getElementById("btnSetWhite"),
+      btnSetDark: document.getElementById("btnSetDark"),
+      btnExportCsv: document.getElementById("btnExportCsv"),
+      btnExportPng: document.getElementById("btnExportPng"),
+      btnExportAll: document.getElementById("btnExportAll"),
+      historyList: document.getElementById("historyList"),
+      histCount: document.getElementById("histCount"),
+      serialLog: document.getElementById("serialLog"),
+      chartTitle: document.getElementById("chartTitle"),
+      chkShowExtra: document.getElementById("chkShowExtra"),
+      metaInfo: document.getElementById("metaInfo"),
+      tableBody: document.getElementById("tableBody")
+    };
+
+    // Verificação de suporte à Web Serial API
+    if (!("serial" in navigator)) {
+      el.browserBanner.textContent =
+        "Este navegador não suporta Web Serial API. Abra esta página no Google Chrome ou Microsoft Edge via HTTPS (GitHub Pages) ou localhost.";
+      el.browserBanner.classList.add("show");
+      el.btnConnect.disabled = true;
+    }
+
+    function logSerial(prefix, text) {
+      const time = new Date().toLocaleTimeString("pt-BR");
+      el.serialLog.textContent += `[${time}] ${prefix} ${text}\n`;
+      if (el.serialLog.textContent.length > 15000) {
+        el.serialLog.textContent = el.serialLog.textContent.slice(-10000);
+      }
+      el.serialLog.scrollTop = el.serialLog.scrollHeight;
+    }
+
+    function setStatus(text, type = "") {
+      el.statusBadge.textContent = text;
+      el.statusBadge.className = "badge" + (type ? " " + type : "");
+    }
+
+    // --- Comunicação Serial (Emulação PLX-DAQ) ---
+    function sendLine(text) {
+      const encoder = new TextEncoder();
+      state.writeChain = state.writeChain.then(async () => {
+        if (!state.port || !state.port.writable) return;
+        const writer = state.port.writable.getWriter();
+        try {
+          await writer.write(encoder.encode(text + "\n"));
+          logSerial("TX ->", text);
+        } finally {
+          writer.releaseLock();
+        }
+      }).catch(err => logSerial("ERR", err.message));
+    }
+
+    function handleSerialLine(line) {
+      if (!line) return;
+      if (!line.startsWith("CELL,GET,Q4")) {
+        logSerial("RX <-", line);
+      }
+
+      if (line.startsWith("CELL,GET,")) {
+        const cell = line.split(",")[2]?.trim();
+        if (cell === "Q4") {
+          const val = state.triggerQ4;
+          sendLine(String(val));
+          if (val === 1) {
+            state.triggerQ4 = 0; // Evita disparo duplicado
+          }
+        } else if (cell === "Q1") {
+          sendLine(String(parseInt(el.mode.value, 10)));
+        } else if (cell === "Q2") {
+          const ganhoInt = Math.round(parseFloat(el.gain.value) * 10);
+          sendLine(String(ganhoInt));
+        } else if (cell === "Q3") {
+          const atime = Math.min(256, Math.max(1, parseInt(el.atime.value, 10) || 20));
+          sendLine(String(atime));
+        } else if (cell === "Q5") {
+          const n = Math.min(50, Math.max(1, parseInt(el.nMedidas.value, 10) || 1));
+          sendLine(String(n));
+        } else {
+          sendLine("0");
+        }
+        return;
+      }
+
+      if (line.startsWith("CELL,SET,")) {
+        const parts = line.split(",");
+        const cell = parts[2]?.trim();
+        const val = parts.slice(3).join(",").trim();
+        if (cell === "Q6") {
+          if (val.toLowerCase().includes("medindo")) {
+            state.measuring = true;
+            setStatus("Medindo...", "busy");
+          } else {
+            finishBatch();
+            state.measuring = false;
+            setStatus(val || "Parado!", "ok");
+            el.btnStart.disabled = false;
+          }
+        } else if (cell === "Q4" && val === "0") {
+          state.triggerQ4 = 0;
+        }
+        return;
+      }
+
+      if (line.startsWith("CLEARDATA")) {
+        if (state.measuring || state.currentBatch.length > 0) {
+          state.currentBatch = [];
+        }
+        return;
+      }
+
+      if (line.startsWith("MSG,")) {
+        const msg = line.slice(4).trim();
+        setStatus(msg, "err");
+        el.satBanner.textContent = "Mensagem do ESP32: " + msg;
+        el.satBanner.className = "banner error show";
+        return;
+      }
+
+      if (line.startsWith("DATA,")) {
+        const parts = line.split(",");
+        if (parts.length >= 16) {
+          const values = parts.slice(6, 16).map(v => parseFloat(v));
+          if (values.every(v => !Number.isNaN(v))) {
+            state.currentBatch.push(values);
+            state.lastMeta = {
+              timestamp: new Date().toLocaleString("pt-BR"),
+              tipo: parts[3],
+              ganhoHw: parts[4],
+              atimeHw: parts[5],
+              count: state.currentBatch.length
+            };
+            updateFromCurrentBatch(false);
+          }
+        }
+      }
+    }
+
+    async function readLoop() {
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (state.port && state.port.readable && state.keepReading) {
+        state.reader = state.port.readable.getReader();
+        try {
+          while (true) {
+            const { value, done } = await state.reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop();
+            for (const rawLine of lines) {
+              handleSerialLine(rawLine.replace(/\r/g, "").trim());
+            }
+          }
+        } catch (err) {
+          if (state.keepReading) {
+            logSerial("ERR", "Leitura interrompida: " + err.message);
+            setStatus("Erro de leitura", "err");
+          }
+        } finally {
+          state.reader.releaseLock();
+          state.reader = null;
+        }
+      }
+    }
+
+    async function connectSerial() {
+      try {
+        const port = await navigator.serial.requestPort();
+        const baudRate = parseInt(el.baud.value, 10);
+        await port.open({ baudRate });
+        state.port = port;
+        state.keepReading = true;
+        el.btnConnect.disabled = true;
+        el.btnDisconnect.disabled = false;
+        el.btnStart.disabled = false;
+        el.baud.disabled = true;
+        setStatus(`Conectado (${baudRate})`, "ok");
+        logSerial("SYS", `Porta aberta em ${baudRate} baud.`);
+        readLoop();
+      } catch (err) {
+        if (err.name !== "NotFoundError") {
+          alert("Erro ao conectar: " + err.message);
+        }
+      }
+    }
+
+    async function disconnectSerial() {
+      state.keepReading = false;
+      state.triggerQ4 = 0;
+      state.measuring = false;
+      try {
+        if (state.reader) await state.reader.cancel();
+        await state.writeChain;
+        if (state.port) await state.port.close();
+      } catch (_) {}
+      state.port = null;
+      el.btnConnect.disabled = false;
+      el.btnDisconnect.disabled = true;
+      el.btnStart.disabled = true;
+      el.baud.disabled = false;
+      setStatus("Desconectado");
+      logSerial("SYS", "Porta fechada.");
+    }
+
+    // --- Cálculos Espectrais ---
+    function averageBatch(batch) {
+      const avg = new Array(10).fill(0);
+      for (const row of batch) {
+        for (let i = 0; i < 10; i++) avg[i] += row[i];
+      }
+      return avg.map(s => s / batch.length);
+    }
+
+    function computeMetrics(raw, white, dark, useDark) {
+      const fluor = new Array(10).fill(null);
+      const trans = new Array(10).fill(null);
+      const abs   = new Array(10).fill(null);
+
+      if (!raw || !white) return { fluor, trans, abs };
+
+      for (let i = 0; i < 10; i++) {
+        const d = (useDark && dark) ? dark[i] : 0;
+        const rAdj = raw[i] - d;
+        const wAdj = white[i] - d;
+
+        fluor[i] = rAdj - wAdj;
+        if (wAdj > 0) {
+          const t = rAdj / wAdj;
+          trans[i] = t;
+          abs[i] = t > 0 ? -Math.log10(t) : null;
+        }
+      }
+      return { fluor, trans, abs };
+    }
+
+    function updateFromCurrentBatch(saveToHistory) {
+      if (state.currentBatch.length === 0) return;
+      state.rawAvg = averageBatch(state.currentBatch);
+
+      // Checa saturação (AS7341 16-bit max = 65535)
+      const saturated = state.rawAvg
+        .map((v, i) => (v >= 65534 ? CHANNELS[i].label : null))
+        .filter(Boolean);
+
+      if (saturated.length > 0) {
+        el.satBanner.textContent =
+          `Saturação detectada em: ${saturated.join(", ")} (65535). Reduza o Ganho ou o ATIME.`;
+        el.satBanner.className = "banner show";
+      } else {
+        el.satBanner.className = "banner";
+      }
+
+      el.btnSetWhite.disabled = false;
+      el.btnSetDark.disabled = false;
+      el.btnExportCsv.disabled = false;
+
+      if (saveToHistory) {
+        const name = (el.sampleName.value || "Amostra").trim();
+        const metrics = computeMetrics(
+          state.rawAvg,
+          state.whiteRef,
+          state.darkRef,
+          el.chkUseDark.checked
+        );
+        state.history.push({
+          name,
+          meta: { ...state.lastMeta },
+          rawReadings: state.currentBatch.map(r => [...r]),
+          rawAvg: [...state.rawAvg],
+          whiteRef: state.whiteRef ? [...state.whiteRef] : null,
+          darkRef: state.darkRef ? [...state.darkRef] : null,
+          useDark: el.chkUseDark.checked,
+          metrics
+        });
+        renderHistory();
+      }
+
+      renderAll();
+    }
+
+    function finishBatch() {
+      if (state.currentBatch.length > 0 && state.measuring) {
+        updateFromCurrentBatch(true);
+      }
+    }
+
+    // --- Renderização (Gráfico e Tabela) ---
+    let chart = null;
+
+    function getChartType() {
+      return document.querySelector('input[name="chartType"]:checked').value;
+    }
+
+    function initChart() {
+      const ctx = document.getElementById("spectrumChart").getContext("2d");
+      chart = new Chart(ctx, {
+        type: getChartType(),
+        data: { labels: [], datasets: [{ label: "Sinal", data: [] }] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 150 },
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            y: { beginAtZero: true }
+          }
+        }
+      });
+    }
+
+    function renderAll() {
+      const useWhite = el.chkUseWhite.checked && state.whiteRef !== null;
+      const useDark  = el.chkUseDark.checked && state.darkRef !== null;
+      const mode     = parseInt(el.mode.value, 10);
+      const metrics  = computeMetrics(state.rawAvg, state.whiteRef, state.darkRef, useDark);
+
+      let plotData = state.rawAvg || new Array(10).fill(0);
+      let yLabel = "Contagem Bruta (ADC)";
+      let title = "Espectro — Dado Bruto";
+
+      if (useWhite && state.rawAvg) {
+        if (mode === 0) {
+          plotData = metrics.fluor;
+          yLabel = "Fluorescência (Amostra - Branco)";
+          title = "Espectro — Fluorescência com Branco";
+        } else if (mode === 1) {
+          plotData = metrics.trans;
+          yLabel = "Transmissão / Refletância (Razão)";
+          title = "Espectro — Transmissão / Refletância";
+        } else {
+          plotData = metrics.abs;
+          yLabel = "Absorção (-log10)";
+          title = "Espectro — Absorção";
+        }
+      }
+
+      if (useDark && useWhite) title += " [Escuro subtraído]";
+      el.chartTitle.textContent = title;
+
+      const count = el.chkShowExtra.checked ? 10 : 8;
+      const sliceCh = CHANNELS.slice(0, count);
+      const sliceData = plotData.slice(0, count);
+      const type = getChartType();
+
+      if (chart.config.type !== type) {
+        chart.destroy();
+        initChart();
+      }
+
+      chart.data.labels = sliceCh.map(c => c.label);
+      chart.data.datasets = [{
+        label: yLabel,
+        data: sliceData,
+        backgroundColor: type === "bar" ? sliceCh.map(c => c.color) : "rgba(29,78,216,0.12)",
+        borderColor: type === "bar" ? sliceCh.map(c => c.color) : "#1d4ed8",
+        pointBackgroundColor: sliceCh.map(c => c.color),
+        pointRadius: type === "line" ? 5 : 0,
+        borderWidth: 2,
+        tension: 0.25,
+        fill: type === "line"
+      }];
+      chart.options.scales.y.title = { display: true, text: yLabel };
+      chart.options.scales.y.beginAtZero = !(useWhite && mode === 0);
+      chart.update();
+
+      // Metadados do hardware
+      if (state.lastMeta) {
+        el.metaInfo.innerHTML =
+          `<span><strong>Última leitura:</strong> ${state.lastMeta.timestamp}</span>` +
+          `<span><strong>Ganho HW:</strong> ${state.lastMeta.ganhoHw}x</span>` +
+          `<span><strong>ATIME HW:</strong> ${state.lastMeta.atimeHw}</span>` +
+          `<span><strong>Leituras no lote:</strong> ${state.lastMeta.count}</span>`;
+      }
+
+      // Tabela
+      const rows = [
+        { name: "Dado bruto", values: state.rawAvg, digits: 2, checkSat: true },
+        { name: "Branco", values: state.whiteRef, digits: 2 },
+        { name: "Escuro", values: state.darkRef, digits: 2 },
+        { name: "Fluorescência c/ branco", values: metrics.fluor, digits: 2 },
+        { name: "Transmissão / Refletância", values: metrics.trans, digits: 5 },
+        { name: "Absorção (-log10)", values: metrics.abs, digits: 5 }
+      ];
+
+      el.tableBody.innerHTML = rows.map(r => {
+        const cells = CHANNELS.map((_, i) => {
+          const v = r.values ? r.values[i] : null;
+          if (v === null || v === undefined || Number.isNaN(v)) return "<td>—</td>";
+          const cls = r.checkSat && v >= 65534 ? ' class="sat"' : "";
+          return `<td${cls}>${v.toFixed(r.digits).replace(".", ",")}</td>`;
+        }).join("");
+        return `<tr><td>${r.name}</td>${cells}</tr>`;
+      }).join("");
+    }
+
+    function renderHistory() {
+      el.histCount.textContent = String(state.history.length);
+      el.btnExportAll.disabled = state.history.length === 0;
+      if (state.history.length === 0) {
+        el.historyList.innerHTML = '<div style="padding:8px; color:var(--muted);">Nenhuma medida salva.</div>';
+        return;
+      }
+      el.historyList.innerHTML = state.history.map((item, idx) => `
+        <div class="history-item">
+          <span><strong>${item.name}</strong> (${item.meta.timestamp.split(" ")[1] || ""})</span>
+          <button class="btn-secondary" style="padding:2px 6px; font-size:11px;" onclick="loadHistory(${idx})">Ver</button>
+        </div>
+      `).reverse().join("");
+    }
+
+    window.loadHistory = function(idx) {
+      const item = state.history[idx];
+      if (!item) return;
+      state.rawAvg = [...item.rawAvg];
+      state.currentBatch = item.rawReadings.map(r => [...r]);
+      state.lastMeta = { ...item.meta };
+      el.sampleName.value = item.name;
+      renderAll();
+    };
+
+    // --- Exportação CSV (padrão Excel pt-BR com ';') ---
+    function fmtPt(v, d = 5) {
+      if (v === null || v === undefined || Number.isNaN(v)) return "";
+      return Number(v).toFixed(d).replace(".", ",");
+    }
+
+    function downloadCsv(filename, content) {
+      const blob = new Blob(["\uFEFF" + content], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCurrentCsv() {
+      if (!state.rawAvg) return;
+      const useDark = el.chkUseDark.checked && state.darkRef !== null;
+      const metrics = computeMetrics(state.rawAvg, state.whiteRef, state.darkRef, useDark);
+      const name = (el.sampleName.value || "amostra").trim().replace(/\s+/g, "_");
+      const header = ["Parametro", ...CHANNELS.map(c => c.label)].join(";");
+
+      const lines = [
+        `Amostra;${name}`,
+        `Data_Hora;${state.lastMeta?.timestamp || new Date().toLocaleString("pt-BR")}`,
+        `Ganho_HW;${state.lastMeta?.ganhoHw || el.gain.value}`,
+        `ATIME_HW;${state.lastMeta?.atimeHw || el.atime.value}`,
+        `Subtracao_Escuro;${useDark ? "Sim" : "Nao"}`,
+        "",
+        header,
+        ["Dado_bruto_media", ...state.rawAvg.map(v => fmtPt(v, 4))].join(";"),
+        ["Branco", ...(state.whiteRef ? state.whiteRef.map(v => fmtPt(v, 4)) : new Array(10).fill(""))].join(";"),
+        ["Escuro", ...(state.darkRef ? state.darkRef.map(v => fmtPt(v, 4)) : new Array(10).fill(""))].join(";"),
+        ["Fluorescencia", ...metrics.fluor.map(v => fmtPt(v, 4))].join(";"),
+        ["Transmissao_Refletancia", ...metrics.trans.map(v => fmtPt(v, 6))].join(";"),
+        ["Absorcao", ...metrics.abs.map(v => fmtPt(v, 6))].join(";"),
+        "",
+        ["Leitura_Individual", ...CHANNELS.map(c => c.label)].join(";"),
+        ...state.currentBatch.map((r, i) => [`Medida_${i + 1}`, ...r.map(v => fmtPt(v, 2))].join(";"))
+      ];
+      downloadCsv(`${name}.csv`, lines.join("\r\n"));
+    }
+
+    function exportAllCsv() {
+      if (state.history.length === 0) return;
+      const header = [
+        "Amostra", "Data_Hora", "Ganho_HW", "ATIME_HW", "Escuro_Subtraido", "Tipo_Linha",
+        ...CHANNELS.map(c => c.label)
+      ].join(";");
+
+      const lines = [header];
+      for (const item of state.history) {
+        const base = [
+          item.name,
+          item.meta.timestamp,
+          item.meta.ganhoHw,
+          item.meta.atimeHw,
+          item.useDark ? "Sim" : "Nao"
+        ];
+        lines.push([...base, "Dado_Bruto", ...item.rawAvg.map(v => fmtPt(v, 4))].join(";"));
+        if (item.whiteRef) {
+          lines.push([...base, "Transmissao_Refletancia", ...item.metrics.trans.map(v => fmtPt(v, 6))].join(";"));
+          lines.push([...base, "Absorcao", ...item.metrics.abs.map(v => fmtPt(v, 6))].join(";"));
+          lines.push([...base, "Fluorescencia", ...item.metrics.fluor.map(v => fmtPt(v, 4))].join(";"));
+        }
+      }
+      downloadCsv("sessao_espectrometro.csv", lines.join("\r\n"));
+    }
+
+    // --- Eventos ---
+    el.btnConnect.addEventListener("click", connectSerial);
+    el.btnDisconnect.addEventListener("click", disconnectSerial);
+
+    el.btnStart.addEventListener("click", () => {
+      state.currentBatch = [];
+      state.triggerQ4 = 1;
+      el.btnStart.disabled = true;
+      setStatus("Aguardando ESP32...", "busy");
+    });
+
+    el.btnSetWhite.addEventListener("click", () => {
+      if (!state.rawAvg) return;
+      state.whiteRef = [...state.rawAvg];
+      logSerial("SYS", "Referência de Branco salva.");
+      renderAll();
+    });
+
+    el.btnSetDark.addEventListener("click", () => {
+      if (!state.rawAvg) return;
+      state.darkRef = [...state.rawAvg];
+      el.chkUseDark.checked = true;
+      logSerial("SYS", "Referência de Escuro salva.");
+      renderAll();
+    });
+
+    el.btnExportCsv.addEventListener("click", exportCurrentCsv);
+    el.btnExportAll.addEventListener("click", exportAllCsv);
+    el.btnExportPng.addEventListener("click", () => {
+      const a = document.createElement("a");
+      a.href = chart.toBase64Image();
+      a.download = `${(el.sampleName.value || "espectro").trim()}.png`;
+      a.click();
+    });
+
+    [el.mode, el.chkUseWhite, el.chkUseDark, el.chkShowExtra].forEach(node => {
+      node.addEventListener("change", renderAll);
+    });
+    document.querySelectorAll('input[name="chartType"]').forEach(r => {
+      r.addEventListener("change", renderAll);
+    });
+
+    initChart();
+    renderAll();
+  </script>
+</body>
+</html>
