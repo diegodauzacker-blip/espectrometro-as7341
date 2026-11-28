@@ -1736,5 +1736,261 @@
     updateButtons();
     renderAll();
   </script>
+  <script>
+(() => {
+  const canvas = document.createElement("canvas");
+  canvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:998;";
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext("2d");
+
+  let W = (canvas.width = window.innerWidth);
+  let H = (canvas.height = window.innerHeight);
+  window.addEventListener("resize", () => {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  });
+
+  const rat = {
+    x: W * 0.5,
+    y: H * 0.6,
+    angle: 0,
+    speed: 0,
+    walkPhase: 0,
+    mode: "walk", // 'walk' | 'sniff' | 'flee'
+    timer: 120,
+    tx: W * 0.7,
+    ty: H * 0.4,
+    bubbleText: "",
+    bubbleTimer: 0
+  };
+
+  const tail = Array.from({ length: 12 }, (_, i) => ({
+    x: rat.x - i * 4.5,
+    y: rat.y
+  }));
+
+  const mouse = { x: -999, y: -999 };
+  window.addEventListener("mousemove", (e) => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+  });
+
+  window.addEventListener("click", (e) => {
+    if (Math.hypot(e.clientX - rat.x, e.clientY - rat.y) < 75) {
+      rat.mode = "flee";
+      rat.timer = 70;
+      rat.angle = Math.atan2(rat.y - e.clientY, rat.x - e.clientX);
+      const frases = ["SQUEAK!", "65535!!", "SAI!", "CADE O QUEIJO?", "ME LARGA!"];
+      rat.bubbleText = frases[Math.floor(Math.random() * frases.length)];
+      rat.bubbleTimer = 65;
+    }
+  });
+
+  function pickTarget() {
+    rat.tx = 40 + Math.random() * (W - 80);
+    rat.ty = 80 + Math.random() * (H - 120);
+  }
+
+  function update() {
+    const labBusy = typeof state !== "undefined" && state.busy;
+    const distMouse = Math.hypot(rat.x - mouse.x, rat.y - mouse.y);
+
+    if (distMouse < 110) {
+      rat.mode = "flee";
+      rat.timer = 40;
+    }
+
+    if (rat.mode === "flee") {
+      const fleeAngle = Math.atan2(rat.y - mouse.y, rat.x - mouse.x);
+      let diff = fleeAngle - rat.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      rat.angle += diff * 0.22;
+      rat.speed = labBusy ? 7.5 : 5.6;
+      rat.timer--;
+      if (rat.timer <= 0 && distMouse > 150) {
+        rat.mode = "walk";
+        pickTarget();
+      }
+    } else if (rat.mode === "sniff" && !labBusy) {
+      rat.speed *= 0.8;
+      rat.timer--;
+      if (rat.timer <= 0) {
+        rat.mode = "walk";
+        pickTarget();
+      }
+    } else {
+      const dx = rat.tx - rat.x;
+      const dy = rat.ty - rat.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < 22) {
+        if (labBusy || Math.random() < 0.45) {
+          pickTarget();
+        } else {
+          rat.mode = "sniff";
+          rat.timer = 50 + Math.random() * 110;
+        }
+      } else {
+        const targetAngle = Math.atan2(dy, dx);
+        let diff = targetAngle - rat.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        rat.angle += diff * (labBusy ? 0.16 : 0.08);
+        rat.speed = labBusy ? 4.8 : 2.1;
+      }
+    }
+
+    rat.x += Math.cos(rat.angle) * rat.speed;
+    rat.y += Math.sin(rat.angle) * rat.speed;
+
+    // Mantém dentro da janela e rebate nas bordas
+    if (rat.x < 24 || rat.x > W - 24) {
+      rat.x = Math.max(24, Math.min(W - 24, rat.x));
+      rat.angle = Math.PI - rat.angle;
+      pickTarget();
+    }
+    if (rat.y < 24 || rat.y > H - 24) {
+      rat.y = Math.max(24, Math.min(H - 24, rat.y));
+      rat.angle = -rat.angle;
+      pickTarget();
+    }
+
+    rat.walkPhase += rat.speed * 0.35;
+    if (rat.bubbleTimer > 0) rat.bubbleTimer--;
+
+    // Cinemática da cauda
+    tail[0].x = rat.x - Math.cos(rat.angle) * 15;
+    tail[0].y = rat.y - Math.sin(rat.angle) * 15;
+    for (let i = 1; i < tail.length; i++) {
+      const dx = tail[i].x - tail[i - 1].x;
+      const dy = tail[i].y - tail[i - 1].y;
+      const d = Math.hypot(dx, dy) || 0.001;
+      const seg = 4.3;
+      tail[i].x = tail[i - 1].x + (dx / d) * seg;
+      tail[i].y = tail[i - 1].y + (dy / d) * seg;
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Cauda segmentada
+    for (let i = 0; i < tail.length - 1; i++) {
+      ctx.beginPath();
+      ctx.moveTo(tail[i].x, tail[i].y);
+      ctx.lineTo(tail[i + 1].x, tail[i + 1].y);
+      ctx.strokeStyle = "#f48fb1";
+      ctx.lineWidth = Math.max(1, 4.2 - i * 0.3);
+      ctx.lineCap = "round";
+      ctx.stroke();
+    }
+
+    ctx.save();
+    ctx.translate(rat.x, rat.y);
+    ctx.rotate(rat.angle);
+
+    const step = rat.speed > 0.3 ? Math.sin(rat.walkPhase) * 3.5 : 0;
+    const sniff = rat.mode === "sniff" ? Math.sin(performance.now() * 0.03) * 1.4 : 0;
+
+    // Patinhas
+    ctx.fillStyle = "#f48fb1";
+    [
+      [7 + step, -8.5],
+      [7 - step, 8.5],
+      [-8 - step, -9],
+      [-8 + step, 9]
+    ].forEach(([px, py]) => {
+      ctx.beginPath();
+      ctx.ellipse(px, py, 3.2, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Sombra suave
+    ctx.fillStyle = "rgba(0,0,0,0.22)";
+    ctx.beginPath();
+    ctx.ellipse(-1, 2, 16, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Corpo (rato albino de laboratório)
+    ctx.fillStyle = "#f8fafc";
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(-4, 0, 12.5, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cabeça
+    ctx.beginPath();
+    ctx.ellipse(8.5, 0, 9.5, 6.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Orelhas
+    [-6.2, 6.2].forEach((ey) => {
+      ctx.fillStyle = "#e2e8f0";
+      ctx.beginPath();
+      ctx.arc(4, ey, 4.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#f9a8d4";
+      ctx.beginPath();
+      ctx.arc(4.4, ey, 2.7, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Olhos vermelhos de rato de laboratório
+    ctx.fillStyle = "#e11d48";
+    ctx.beginPath();
+    ctx.arc(12.5, -2.8, 1.5, 0, Math.PI * 2);
+    ctx.arc(12.5, 2.8, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Focinho
+    ctx.fillStyle = "#fb7185";
+    ctx.beginPath();
+    ctx.arc(18.5 + sniff * 0.5, sniff * 0.4, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bigodes
+    ctx.strokeStyle = "rgba(148,163,184,0.85)";
+    ctx.lineWidth = 0.8;
+    [-1, 1].forEach((side) => {
+      ctx.beginPath();
+      ctx.moveTo(16, side * 1.8);
+      ctx.lineTo(20, side * (8 + sniff));
+      ctx.moveTo(15.5, side * 2);
+      ctx.lineTo(16, side * (10.5 - sniff));
+      ctx.moveTo(14.5, side * 2);
+      ctx.lineTo(11.5, side * (9.5 + sniff));
+      ctx.stroke();
+    });
+
+    ctx.restore();
+
+    // Balão de susto
+    if (rat.bubbleTimer > 0) {
+      ctx.font = "bold 12px monospace";
+      const tw = ctx.measureText(rat.bubbleText).width;
+      const bx = Math.max(10, Math.min(W - tw - 24, rat.x - tw / 2));
+      const by = Math.max(24, rat.y - 26);
+      ctx.fillStyle = "#111827";
+      ctx.strokeStyle = "#00f5d4";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(bx - 6, by - 14, tw + 12, 20);
+      ctx.strokeRect(bx - 6, by - 14, tw + 12, 20);
+      ctx.fillStyle = "#fee440";
+      ctx.fillText(rat.bubbleText, bx, by);
+    }
+  }
+
+  function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
+</script>
 </body>
 </html>
