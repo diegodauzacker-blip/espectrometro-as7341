@@ -1,0 +1,1740 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FÓTON-O-MATIC 7341 // MODO NÃO OFICIAL</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/animate.css@4.1.1/animate.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #07060f;
+      --card: rgba(14, 14, 28, 0.88);
+      --border: #00f5d4;
+      --accent: #ff00a0;
+      --accent2: #fee440;
+      --text: #e8fdf8;
+      --muted: #8b9bb4;
+      --danger: #ff2a54;
+      --success: #00ff88;
+      --font-main: "Space Mono", monospace;
+      --font-title: "VT323", monospace;
+      --radius: 10px;
+      --shadow: 0 0 18px rgba(0, 245, 212, 0.22);
+      --chart-bg: #0b0a18;
+      --chart-grid: rgba(0, 245, 212, 0.14);
+      --chart-text: #d4fff7;
+    }
+
+    body.theme-win95 {
+      --bg: #008080;
+      --card: #c0c0c0;
+      --border: #ffffff;
+      --accent: #000080;
+      --accent2: #ff00ff;
+      --text: #000000;
+      --muted: #333333;
+      --danger: #cc0000;
+      --success: #007700;
+      --font-main: "Comic Sans MS", "Courier New", cursive;
+      --font-title: "Comic Sans MS", cursive;
+      --radius: 0px;
+      --shadow: inset -2px -2px 0 #404040, inset 2px 2px 0 #ffffff, 4px 4px 0 #000000;
+      --chart-bg: #ffffff;
+      --chart-grid: rgba(0, 0, 0, 0.18);
+      --chart-text: #000000;
+    }
+
+    body.theme-forja {
+      --bg: #0c0705;
+      --card: rgba(24, 14, 10, 0.92);
+      --border: #ff7b00;
+      --accent: #ffbe0b;
+      --accent2: #ff3c00;
+      --text: #fff3e6;
+      --muted: #c29b7a;
+      --danger: #ff1e00;
+      --success: #9ef01a;
+      --font-main: "Space Mono", monospace;
+      --font-title: "VT323", monospace;
+      --radius: 4px;
+      --shadow: 0 0 22px rgba(255, 123, 0, 0.28);
+      --chart-bg: #140b08;
+      --chart-grid: rgba(255, 123, 0, 0.18);
+      --chart-text: #ffe5cc;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-main);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* Fundo Canvas de Fótons */
+    #photonCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Scanlines CRT */
+    body.crt-on::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.16) 0px,
+        rgba(0, 0, 0, 0.16) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      pointer-events: none;
+      z-index: 999;
+    }
+    body.theme-win95::after { display: none; }
+
+    header, main, .banner, .laser-track {
+      position: relative;
+      z-index: 2;
+    }
+
+    header {
+      background: rgba(8, 8, 18, 0.92);
+      border-bottom: 2px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    body.theme-win95 header {
+      background: linear-gradient(90deg, #000080, #1084d0);
+      color: #ffffff;
+      border-bottom: 3px solid #dfdfdf;
+    }
+
+    .brand-zone {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* Olho Óptico Vigia */
+    .eye-wrap {
+      width: 48px;
+      height: 48px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 0 8px var(--border));
+      transition: transform 0.2s;
+    }
+    .eye-wrap.measuring {
+      animation: eyeSpinPulse 0.9s linear infinite;
+    }
+    .eye-wrap.panic {
+      animation: panicShake 0.15s infinite;
+      filter: drop-shadow(0 0 14px #ff0044);
+    }
+
+    @keyframes eyeSpinPulse {
+      0% { transform: scale(1) rotate(0deg); }
+      50% { transform: scale(1.16) rotate(180deg); }
+      100% { transform: scale(1) rotate(360deg); }
+    }
+    @keyframes panicShake {
+      0% { transform: translate(0, 0); }
+      25% { transform: translate(-3px, 2px); }
+      50% { transform: translate(3px, -2px); }
+      75% { transform: translate(-2px, -3px); }
+      100% { transform: translate(2px, 3px); }
+    }
+
+    .glitch-title {
+      margin: 0;
+      font-family: var(--font-title);
+      font-size: 30px;
+      letter-spacing: 2px;
+      line-height: 1;
+      text-shadow: 2px 0 var(--accent), -2px 0 var(--border);
+      animation: chromaticJitter 3.2s infinite;
+    }
+    .subtitle {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    body.theme-win95 .subtitle { color: #ffff00; }
+
+    @keyframes chromaticJitter {
+      0%, 92%, 100% { text-shadow: 2px 0 var(--accent), -2px 0 var(--border); transform: skewX(0deg); }
+      94% { text-shadow: 5px 0 #ff0055, -5px 0 #00ffea; transform: skewX(-6deg); }
+      96% { text-shadow: -4px 0 #fee440, 4px 0 #8b5cf6; transform: skewX(4deg); }
+      98% { text-shadow: 2px 0 var(--accent), -2px 0 var(--border); transform: skewX(0deg); }
+    }
+
+    .conn-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .theme-select {
+      width: auto !important;
+      font-size: 12px !important;
+      padding: 5px 8px !important;
+      border: 1px solid var(--accent2) !important;
+      background: #121226 !important;
+      color: #fff !important;
+    }
+    body.theme-win95 .theme-select {
+      background: #ffffff !important;
+      color: #000 !important;
+      border: 2px inset #808080 !important;
+    }
+
+    .badge {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 11.5px;
+      border: 1px solid var(--muted);
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+    }
+    .badge.ok { border-color: var(--success); color: var(--success); box-shadow: 0 0 10px rgba(0,255,136,0.35); }
+    .badge.busy { border-color: var(--accent2); color: var(--accent2); animation: pulseBadge 0.6s infinite alternate; }
+    .badge.err { border-color: var(--danger); color: var(--danger); }
+    body.theme-win95 .badge { background: #ffff00; color: #000; border: 2px inset #808080; border-radius: 0; }
+
+    @keyframes pulseBadge {
+      from { transform: scale(1); }
+      to { transform: scale(1.08); }
+    }
+
+    /* Feixe de Laser de Progresso */
+    .laser-track {
+      height: 5px;
+      width: 100%;
+      background: rgba(255,255,255,0.06);
+      overflow: hidden;
+    }
+    .laser-beam {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #6d28d9, #2563eb, #0284c7, #10b981, #eab308, #f97316, #dc2626);
+      background-size: 200% 100%;
+      transition: width 0.25s ease;
+    }
+    .laser-beam.active {
+      animation: rainbowSlide 0.8s linear infinite;
+      box-shadow: 0 0 14px #fff;
+    }
+    @keyframes rainbowSlide {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 200% 50%; }
+    }
+
+    .banner {
+      display: none;
+      padding: 10px 20px;
+      background: rgba(254, 228, 64, 0.16);
+      color: var(--accent2);
+      border-bottom: 2px dashed var(--accent2);
+      font-weight: 700;
+      text-align: center;
+    }
+    .banner.show { display: block; }
+    .banner.error {
+      background: rgba(255, 42, 84, 0.22);
+      color: #ff99ac;
+      border-color: var(--danger);
+    }
+    body.theme-win95 .banner { background: #ffff00; color: #000; }
+    body.theme-win95 .banner.error { background: #ff0000; color: #fff; }
+
+    main {
+      max-width: 1400px;
+      margin: 18px auto;
+      padding: 0 16px 36px;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(6px);
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .card:hover {
+      border-color: var(--accent);
+    }
+    body.theme-win95 .card {
+      backdrop-filter: none;
+      border: 2px outset #ffffff;
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-family: var(--font-title);
+      font-size: 23px;
+      letter-spacing: 1px;
+      color: var(--accent2);
+      border-bottom: 1px dashed var(--border);
+      padding-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    body.theme-win95 .card h2 {
+      font-size: 16px;
+      background: #000080;
+      color: #fff;
+      padding: 4px 8px;
+      border: none;
+    }
+
+    .field { margin-bottom: 10px; }
+    .field label {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 4px;
+      font-size: 11.5px;
+      color: var(--border);
+      text-transform: uppercase;
+    }
+    body.theme-win95 .field label { color: #000; }
+
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      padding: 7px 9px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 13px;
+      font-family: var(--font-main);
+      background: rgba(0, 0, 0, 0.45);
+      color: var(--text);
+    }
+    select option { background: #0b0a18; color: #fff; }
+    body.theme-win95 input[type="text"],
+    body.theme-win95 input[type="number"],
+    body.theme-win95 select {
+      background: #ffffff;
+      color: #000000;
+      border: 2px inset #808080;
+    }
+    body.theme-win95 select option { background: #fff; color: #000; }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 7px 0;
+      font-size: 12.5px;
+    }
+    .check-row input { width: auto; accent-color: var(--accent); }
+
+    button {
+      cursor: pointer;
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 11px;
+      font-weight: 700;
+      font-family: var(--font-main);
+      font-size: 12px;
+      text-transform: uppercase;
+      transition: transform 0.12s, box-shadow 0.15s, background 0.15s;
+    }
+    button:hover:not(:disabled) {
+      transform: translateY(-2px) rotate(-0.6deg);
+      box-shadow: 0 0 14px var(--accent);
+    }
+    button:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .btn-primary { background: #1d4ed8; color: #fff; border-color: #60a5fa; }
+    .btn-ble { background: #7c3aed; color: #fff; border-color: #c4b5fd; }
+    .btn-success {
+      background: linear-gradient(135deg, #00c853, #00f5d4);
+      color: #05110a;
+      border-color: #b9fbc0;
+    }
+    .btn-secondary { background: rgba(255,255,255,0.08); color: var(--text); }
+    .btn-danger { background: var(--danger); color: #fff; border-color: #ff8fa3; }
+
+    body.theme-win95 button {
+      background: #c0c0c0 !important;
+      color: #000000 !important;
+      border: 2px outset #ffffff !important;
+      box-shadow: none !important;
+      text-transform: none;
+    }
+    body.theme-win95 button:active:not(:disabled) {
+      border: 2px inset #808080 !important;
+      transform: none;
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .btn-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .cal-status {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .link-btn {
+      background: none !important;
+      border: none !important;
+      color: var(--accent) !important;
+      padding: 0;
+      font-size: 11.5px;
+      text-decoration: underline;
+    }
+
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    .chart-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .chart-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 330px;
+      width: 100%;
+      background: var(--chart-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px;
+    }
+
+    /* Faixa espectroscópica decorativa ao vivo */
+    .live-strip {
+      margin-top: 10px;
+      height: 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      overflow: hidden;
+      background: #000;
+    }
+    .live-strip span {
+      transition: opacity 0.25s, filter 0.25s;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      text-align: right;
+    }
+    th, td {
+      padding: 7px 8px;
+      border-bottom: 1px dashed rgba(255,255,255,0.16);
+      white-space: nowrap;
+    }
+    body.theme-win95 th, body.theme-win95 td {
+      border: 1px solid #808080;
+    }
+    th {
+      color: var(--accent2);
+      background: rgba(255,255,255,0.05);
+    }
+    body.theme-win95 th {
+      color: #000;
+      background: #dfdfdf;
+    }
+    td:first-child, th:first-child {
+      text-align: left;
+      font-weight: 700;
+      position: sticky;
+      left: 0;
+      background: var(--chart-bg);
+    }
+    body.theme-win95 td:first-child, body.theme-win95 th:first-child {
+      background: #c0c0c0;
+    }
+    .sat {
+      color: #fff !important;
+      background: var(--danger) !important;
+      animation: pulseBadge 0.35s infinite alternate;
+    }
+
+    .meta-info {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .history-list {
+      max-height: 150px;
+      overflow-y: auto;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      margin-top: 8px;
+      font-size: 11.5px;
+    }
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      gap: 8px;
+    }
+
+    details { margin-top: 10px; }
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 11.5px;
+      color: var(--accent2);
+    }
+    body.theme-win95 summary { color: #000080; }
+    .adv-box {
+      margin-top: 8px;
+      padding: 10px;
+      background: rgba(0,0,0,0.25);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+    }
+    #serialLog {
+      margin-top: 8px;
+      height: 130px;
+      overflow-y: auto;
+      background: #020308;
+      color: #00ff88;
+      font-size: 11px;
+      padding: 8px;
+      border: 1px solid #00ff88;
+      border-radius: var(--radius);
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body class="crt-on">
+  <canvas id="photonCanvas"></canvas>
+
+  <header>
+    <div class="brand-zone">
+      <!-- Olho Óptico SVG -->
+      <div id="opticalEye" class="eye-wrap" title="O AS7341 está observando seus fótons">
+        <svg viewBox="0 0 100 100" width="48" height="48">
+          <defs>
+            <radialGradient id="irisGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="35%" stop-color="#00f5d4"/>
+              <stop offset="70%" stop-color="#ff00a0"/>
+              <stop offset="100%" stop-color="#6d28d9"/>
+            </radialGradient>
+          </defs>
+          <path d="M5,50 Q50,5 95,50 Q50,95 5,50 Z" fill="#101024" stroke="#00f5d4" stroke-width="4"/>
+          <g id="eyeIrisGroup">
+            <circle cx="50" cy="50" r="22" fill="url(#irisGrad)"/>
+            <circle cx="50" cy="50" r="10" fill="#05050a"/>
+            <circle cx="55" cy="45" r="3.5" fill="#ffffff"/>
+          </g>
+        </svg>
+      </div>
+      <div>
+        <h1 class="glitch-title">FÓTON-O-MATIC 7341</h1>
+        <div class="subtitle" id="moodQuote">modo clandestino ativo // pronto para esmagar fótons</div>
+      </div>
+    </div>
+
+    <div class="conn-bar">
+      <select id="themeSelect" class="theme-select" title="Trocar visual bizarro">
+        <option value="crt">Tema: CRT Radioativo</option>
+        <option value="win95">Tema: Win95 Amaldiçoado</option>
+        <option value="forja">Tema: Forja Espectral</option>
+      </select>
+      <button id="btnToggleFx" class="btn-secondary" title="Pausar/ativar efeitos">FX: ON</button>
+      <button id="btnConnect" class="btn-primary">Plug USB</button>
+      <button id="btnConnectBle" class="btn-ble">Invocar BLE</button>
+      <button id="btnDisconnect" class="btn-danger" disabled>Ejetar</button>
+      <span id="statusBadge" class="badge">OFFLINE</span>
+    </div>
+  </header>
+
+  <div class="laser-track">
+    <div id="laserBeam" class="laser-beam"></div>
+  </div>
+
+  <div id="browserBanner" class="banner error"></div>
+  <div id="alertBanner" class="banner"></div>
+
+  <main>
+    <!-- Painel de Controle -->
+    <section class="card animate__animated animate__fadeInLeft">
+      <h2>PAINEL DE CONTROLE</h2>
+
+      <div class="field">
+        <label for="sampleName">Codinome da Amostra</label>
+        <input type="text" id="sampleName" placeholder="Ex: Soro_Misterioso_01" value="Amostra_1" />
+      </div>
+
+      <div class="field">
+        <label for="modeSelect">Tipo de Alquimia</label>
+        <select id="modeSelect">
+          <option value="0">Fluorescência (Amostra - Branco)</option>
+          <option value="1" selected>Transmissão / Refletância (Amostra / Branco)</option>
+          <option value="2">Absorção (-log10)</option>
+        </select>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="gainSelect">Ganho</label>
+          <select id="gainSelect">
+            <option value="0.5">0.5x</option>
+            <option value="1">1x</option>
+            <option value="2">2x</option>
+            <option value="4">4x</option>
+            <option value="8">8x</option>
+            <option value="16">16x</option>
+            <option value="32">32x</option>
+            <option value="64">64x</option>
+            <option value="128" selected>128x</option>
+            <option value="256">256x</option>
+            <option value="512">512x</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="atimeInput">ATIME (1–256)</label>
+          <input type="number" id="atimeInput" min="1" max="256" value="20" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="nMedidasInput">Rajada de Medidas (1–50)</label>
+        <input type="number" id="nMedidasInput" min="1" max="50" value="5" />
+      </div>
+
+      <details>
+        <summary>Parâmetros proibidos do sensor</summary>
+        <div class="adv-box">
+          <div class="row-2">
+            <div class="field" style="margin-bottom:0;">
+              <label for="astepInput">ASTEP (1–65534)</label>
+              <input type="number" id="astepInput" min="1" max="65534" value="9999" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="warmupInput">Aquec. Lâmp. (ms)</label>
+              <input type="number" id="warmupInput" min="0" max="5000" value="300" />
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <div class="check-row" style="margin-top:12px;">
+        <input type="checkbox" id="chkUseWhite" checked />
+        <label for="chkUseWhite">Usar Branco no gráfico</label>
+      </div>
+      <div class="check-row">
+        <input type="checkbox" id="chkUseDark" />
+        <label for="chkUseDark">Subtrair Escuro (trevas)</label>
+      </div>
+
+      <div class="action-row">
+        <button id="btnSample" class="btn-success" disabled>DISPARAR MEDIDA</button>
+        <button id="btnStop" class="btn-danger" disabled>ABORTAR</button>
+      </div>
+
+      <div class="btn-group">
+        <button id="btnWhite" class="btn-secondary" disabled>Ler Branco</button>
+        <button id="btnDark" class="btn-secondary" disabled>Ler Escuro (OFF)</button>
+      </div>
+
+      <div class="cal-status">
+        <span id="calInfo">Branco: — | Escuro: —</span>
+        <button id="btnClearCal" class="link-btn" disabled>Zerar calib.</button>
+      </div>
+
+      <div class="btn-group" style="margin-top:12px;">
+        <button id="btnExportCsv" class="btn-secondary" disabled>Baixar CSV</button>
+        <button id="btnExportPng" class="btn-secondary">Print PNG</button>
+      </div>
+
+      <div style="margin-top:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:12px;">Arquivo da Sessão (<span id="histCount">0</span>)</strong>
+          <button id="btnExportAll" class="btn-secondary" style="padding:4px 8px; font-size:10.5px;" disabled>CSV Tudo</button>
+        </div>
+        <div id="historyList" class="history-list">
+          <div style="padding:8px; color:var(--muted);">Vazio por enquanto.</div>
+        </div>
+      </div>
+
+      <details>
+        <summary>Matrix Serial / BLE</summary>
+        <div id="serialLog"></div>
+      </details>
+    </section>
+
+    <!-- Painel de Gráfico e Tabela -->
+    <section class="right-col">
+      <div id="chartCard" class="card animate__animated animate__fadeInRight">
+        <div class="chart-header">
+          <h2 style="margin:0; border:none; padding:0;" id="chartTitle">ESPECTRO — TRANSMISSÃO / REFLETÂNCIA</h2>
+          <div class="chart-controls">
+            <label><input type="radio" name="chartType" value="bar" checked /> Barras</label>
+            <label><input type="radio" name="chartType" value="line" /> Linha</label>
+            <label><input type="checkbox" id="chkShowExtra" checked /> Clear e NIR</label>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="spectrumChart"></canvas>
+        </div>
+        <div id="liveStrip" class="live-strip" title="Assinatura luminosa dos 8 canais visíveis"></div>
+        <div class="meta-info" id="metaInfo">
+          <span>Hardware: dormindo profundamente</span>
+        </div>
+      </div>
+
+      <div class="card animate__animated animate__fadeInUp">
+        <h2>TABELA DE FÓTONS (MÉDIA)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Parâmetro</th>
+                <th>415 nm<br>(F1)</th>
+                <th>445 nm<br>(F2)</th>
+                <th>480 nm<br>(F3)</th>
+                <th>515 nm<br>(F4)</th>
+                <th>555 nm<br>(F5)</th>
+                <th>590 nm<br>(F6)</th>
+                <th>630 nm<br>(F7)</th>
+                <th>680 nm<br>(F8)</th>
+                <th>Clear</th>
+                <th>NIR</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const BAUD_RATE = 115200;
+    const BLE_SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+    const BLE_RX_UUID      = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+    const BLE_TX_UUID      = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+
+    const hasSerial = "serial" in navigator;
+    const hasBle    = "bluetooth" in navigator;
+    const bleDecoder = new TextDecoder();
+
+    const CHANNELS = [
+      { label: "415 nm", color: "#8b5cf6" },
+      { label: "445 nm", color: "#3b82f6" },
+      { label: "480 nm", color: "#06b6d4" },
+      { label: "515 nm", color: "#10b981" },
+      { label: "555 nm", color: "#a3e635" },
+      { label: "590 nm", color: "#facc15" },
+      { label: "630 nm", color: "#fb923c" },
+      { label: "680 nm", color: "#f43f5e" },
+      { label: "Clear",  color: "#94a3b8" },
+      { label: "NIR",    color: "#d97706" }
+    ];
+
+    const QUOTES = [
+      "modo clandestino ativo // pronto para esmagar fótons",
+      "aviso: contém radiação eletromagnética domesticada",
+      "Beer-Lambert aprova (desde que não sature em 65535)",
+      "ESP32 + AS7341: ciência de precisão com zero gravata",
+      "calibrando a realidade em 10 canais espectrais"
+    ];
+
+    const MODES = {
+      0: {
+        short: "Fluorescência",
+        tableLabel: "Fluorescência c/ branco",
+        csvLabel: "Fluorescencia",
+        yLabel: "Fluorescência (Amostra - Branco)",
+        digits: 2,
+        csvDigits: 4,
+        key: "fluor"
+      },
+      1: {
+        short: "Transmissão / Refletância",
+        tableLabel: "Transmissão / Refletância",
+        csvLabel: "Transmissao_Refletancia",
+        yLabel: "Transmissão / Refletância (Razão)",
+        digits: 5,
+        csvDigits: 6,
+        key: "trans"
+      },
+      2: {
+        short: "Absorção",
+        tableLabel: "Absorção (-log10)",
+        csvLabel: "Absorcao",
+        yLabel: "Absorção (-log10)",
+        digits: 5,
+        csvDigits: 6,
+        key: "abs"
+      }
+    };
+
+    const state = {
+      connType: null,
+      port: null,
+      reader: null,
+      keepReading: false,
+      bleDevice: null,
+      bleRxChar: null,
+      bleTxChar: null,
+      bleBuffer: "",
+      writeChain: Promise.resolve(),
+      busy: false,
+      fxEnabled: true,
+      activeTarget: null,
+      activeBatch: [],
+      activeMeta: null,
+      rawAvg: null,
+      rawReadings: [],
+      lastMeta: null,
+      whiteRef: null,
+      darkRef: null,
+      history: []
+    };
+
+    const el = {
+      btnConnect: document.getElementById("btnConnect"),
+      btnConnectBle: document.getElementById("btnConnectBle"),
+      btnDisconnect: document.getElementById("btnDisconnect"),
+      btnToggleFx: document.getElementById("btnToggleFx"),
+      themeSelect: document.getElementById("themeSelect"),
+      statusBadge: document.getElementById("statusBadge"),
+      opticalEye: document.getElementById("opticalEye"),
+      eyeIrisGroup: document.getElementById("eyeIrisGroup"),
+      laserBeam: document.getElementById("laserBeam"),
+      moodQuote: document.getElementById("moodQuote"),
+      chartCard: document.getElementById("chartCard"),
+      liveStrip: document.getElementById("liveStrip"),
+      browserBanner: document.getElementById("browserBanner"),
+      alertBanner: document.getElementById("alertBanner"),
+      sampleName: document.getElementById("sampleName"),
+      mode: document.getElementById("modeSelect"),
+      gain: document.getElementById("gainSelect"),
+      atime: document.getElementById("atimeInput"),
+      astep: document.getElementById("astepInput"),
+      warmup: document.getElementById("warmupInput"),
+      nMedidas: document.getElementById("nMedidasInput"),
+      chkUseWhite: document.getElementById("chkUseWhite"),
+      chkUseDark: document.getElementById("chkUseDark"),
+      btnSample: document.getElementById("btnSample"),
+      btnWhite: document.getElementById("btnWhite"),
+      btnDark: document.getElementById("btnDark"),
+      btnStop: document.getElementById("btnStop"),
+      btnClearCal: document.getElementById("btnClearCal"),
+      calInfo: document.getElementById("calInfo"),
+      btnExportCsv: document.getElementById("btnExportCsv"),
+      btnExportPng: document.getElementById("btnExportPng"),
+      btnExportAll: document.getElementById("btnExportAll"),
+      historyList: document.getElementById("historyList"),
+      histCount: document.getElementById("histCount"),
+      serialLog: document.getElementById("serialLog"),
+      chartTitle: document.getElementById("chartTitle"),
+      chkShowExtra: document.getElementById("chkShowExtra"),
+      metaInfo: document.getElementById("metaInfo"),
+      tableBody: document.getElementById("tableBody")
+    };
+
+    // Monta faixa espectral ao vivo
+    el.liveStrip.innerHTML = CHANNELS.slice(0, 8)
+      .map(c => `<span style="background:${c.color}; opacity:0.25;"></span>`).join("");
+
+    // --- Efeitos Visuais e Animações ---
+    function bounceEl(node, animClass) {
+      if (!state.fxEnabled || !node) return;
+      node.classList.remove("animate__animated", animClass);
+      void node.offsetWidth;
+      node.classList.add("animate__animated", animClass);
+    }
+
+    function shootPhotonConfetti(colors) {
+      if (!state.fxEnabled || typeof confetti !== "function") return;
+      confetti({
+        particleCount: 45,
+        spread: 70,
+        origin: { y: 0.7 },
+        colors: colors || CHANNELS.slice(0, 8).map(c => c.color)
+      });
+    }
+
+    function setLaserProgress(pct, active) {
+      el.laserBeam.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+      el.laserBeam.classList.toggle("active", Boolean(active));
+    }
+
+    // Olho segue o mouse
+    window.addEventListener("mousemove", (e) => {
+      if (!state.fxEnabled) return;
+      const rect = el.opticalEye.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const angle = Math.atan2(e.clientY - cy, e.clientX - cx);
+      const dist = Math.min(11, Math.hypot(e.clientX - cx, e.clientY - cy) / 22);
+      const dx = Math.cos(angle) * dist;
+      const dy = Math.sin(angle) * dist;
+      el.eyeIrisGroup.setAttribute("transform", `translate(${dx.toFixed(1)}, ${dy.toFixed(1)})`);
+    });
+
+    // Fundo Canvas: Tempestade de Fótons
+    const pCanvas = document.getElementById("photonCanvas");
+    const pCtx = pCanvas.getContext("2d");
+    let particles = [];
+    let dominantColor = null;
+
+    function resizeCanvas() {
+      pCanvas.width = window.innerWidth;
+      pCanvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function initParticles() {
+      particles = Array.from({ length: 48 }, (_, i) => ({
+        x: Math.random() * pCanvas.width,
+        y: Math.random() * pCanvas.height,
+        vx: (Math.random() - 0.5) * 0.9,
+        vy: -0.3 - Math.random() * 0.9,
+        r: 1.5 + Math.random() * 2.8,
+        color: CHANNELS[i % 8].color
+      }));
+    }
+    initParticles();
+
+    function animatePhotons() {
+      pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+      if (state.fxEnabled && !document.body.classList.contains("theme-win95")) {
+        const speedMult = state.busy ? 6.5 : 1;
+        const forjaMode = document.body.classList.contains("theme-forja");
+
+        for (const p of particles) {
+          p.x += p.vx * speedMult;
+          p.y += p.vy * speedMult;
+
+          if (p.y < -10) { p.y = pCanvas.height + 10; p.x = Math.random() * pCanvas.width; }
+          if (p.x < -10) p.x = pCanvas.width + 10;
+          if (p.x > pCanvas.width + 10) p.x = -10;
+
+          const col = forjaMode ? (Math.random() > 0.5 ? "#ff7b00" : "#ffbe0b") : (dominantColor && Math.random() < 0.25 ? dominantColor : p.color);
+          pCtx.beginPath();
+          pCtx.fillStyle = col;
+          pCtx.globalAlpha = state.busy ? 0.85 : 0.42;
+          pCtx.shadowBlur = state.busy ? 14 : 8;
+          pCtx.shadowColor = col;
+          pCtx.arc(p.x, p.y, state.busy ? p.r * 1.4 : p.r, 0, Math.PI * 2);
+          pCtx.fill();
+        }
+        pCtx.globalAlpha = 1;
+        pCtx.shadowBlur = 0;
+      }
+      requestAnimationFrame(animatePhotons);
+    }
+    animatePhotons();
+
+    // Troca de tema
+    el.themeSelect.addEventListener("change", () => {
+      document.body.classList.remove("theme-win95", "theme-forja");
+      if (el.themeSelect.value === "win95") document.body.classList.add("theme-win95");
+      if (el.themeSelect.value === "forja") document.body.classList.add("theme-forja");
+      renderAll();
+    });
+
+    el.btnToggleFx.addEventListener("click", () => {
+      state.fxEnabled = !state.fxEnabled;
+      el.btnToggleFx.textContent = state.fxEnabled ? "FX: ON" : "FX: OFF";
+      document.body.classList.toggle("crt-on", state.fxEnabled);
+    });
+
+    if (!hasSerial && !hasBle) {
+      el.browserBanner.textContent =
+        "Navegador sem Web Serial nem Web Bluetooth. Abra no Chrome ou Edge via HTTPS.";
+      el.browserBanner.classList.add("show");
+    }
+
+    function logSerial(prefix, text) {
+      const t = new Date().toLocaleTimeString("pt-BR");
+      el.serialLog.textContent += `[${t}] ${prefix} ${text}\n`;
+      if (el.serialLog.textContent.length > 15000) {
+        el.serialLog.textContent = el.serialLog.textContent.slice(-10000);
+      }
+      el.serialLog.scrollTop = el.serialLog.scrollHeight;
+    }
+
+    function setStatus(text, type = "") {
+      el.statusBadge.textContent = text;
+      el.statusBadge.className = "badge" + (type ? " " + type : "");
+    }
+
+    function showBanner(msg, isError = false) {
+      if (!msg) {
+        el.alertBanner.className = "banner";
+        el.alertBanner.textContent = "";
+        el.opticalEye.classList.remove("panic");
+        return;
+      }
+      el.alertBanner.textContent = msg;
+      el.alertBanner.className = "banner show" + (isError ? " error" : "");
+    }
+
+    function updateButtons() {
+      const connected = state.connType !== null;
+      el.btnConnect.disabled = connected || !hasSerial;
+      el.btnConnectBle.disabled = connected || !hasBle;
+      el.btnDisconnect.disabled = !connected;
+      el.btnSample.disabled = !connected || state.busy;
+      el.btnWhite.disabled = !connected || state.busy;
+      el.btnDark.disabled = !connected || state.busy;
+      el.btnStop.disabled = !connected || !state.busy;
+      el.btnClearCal.disabled = !state.whiteRef && !state.darkRef;
+      el.btnExportCsv.disabled = !state.rawAvg;
+      el.btnExportAll.disabled = state.history.length === 0;
+
+      el.opticalEye.classList.toggle("measuring", state.busy);
+
+      const wTxt = state.whiteRef ? "OK" : "—";
+      const dTxt = state.darkRef ? "OK" : "—";
+      el.calInfo.textContent = `Branco: ${wTxt} | Escuro: ${dTxt}`;
+    }
+
+    // --- Envio unificado (USB ou BLE fatiado em 20 bytes) ---
+    function sendLine(text) {
+      const data = new TextEncoder().encode(text + "\n");
+      state.writeChain = state.writeChain.then(async () => {
+        if (state.connType === "usb" && state.port && state.port.writable) {
+          const writer = state.port.writable.getWriter();
+          try {
+            await writer.write(data);
+            logSerial("TX ->", text);
+          } finally {
+            writer.releaseLock();
+          }
+        } else if (state.connType === "ble" && state.bleRxChar) {
+          for (let i = 0; i < data.length; i += 20) {
+            const chunk = data.slice(i, i + 20);
+            if (state.bleRxChar.writeValueWithResponse) {
+              await state.bleRxChar.writeValueWithResponse(chunk);
+            } else {
+              await state.bleRxChar.writeValue(chunk);
+            }
+          }
+          logSerial("TX(BLE) ->", text);
+        }
+      }).catch(err => logSerial("ERR", err.message));
+    }
+
+    function startMeasurement(target, lampOn) {
+      if (!state.connType || state.busy) return;
+      const gainX10 = Math.round(parseFloat(el.gain.value) * 10);
+      const atime   = Math.min(256, Math.max(1, parseInt(el.atime.value, 10) || 20));
+      const astep   = Math.min(65534, Math.max(1, parseInt(el.astep.value, 10) || 9999));
+      const n       = Math.min(50, Math.max(1, parseInt(el.nMedidas.value, 10) || 5));
+      const warmup  = Math.min(5000, Math.max(0, parseInt(el.warmup.value, 10) || 300));
+
+      state.busy = true;
+      state.activeTarget = target;
+      state.activeBatch = [];
+      state.activeMeta = null;
+      showBanner("");
+      setLaserProgress(10, true);
+      updateButtons();
+
+      el.moodQuote.textContent = target === "dark"
+        ? "desligando o sol para medir as trevas absolutas..."
+        : target === "white"
+        ? "absorvendo a referência de branco supremo..."
+        : "bombardeando amostra com fótons incandescentes...";
+
+      const label = target === "white" ? "BRANCO" : target === "dark" ? "ESCURO" : "AMOSTRA";
+      setStatus(`COLETANDO ${label}...`, "busy");
+      sendLine(`M,${gainX10},${atime},${astep},${n},${lampOn ? 1 : 0},${warmup}`);
+    }
+
+    function handleMessage(rawLine) {
+      if (!rawLine) return;
+      logSerial("RX <-", rawLine);
+
+      let msg;
+      try {
+        msg = JSON.parse(rawLine);
+      } catch {
+        return;
+      }
+
+      if (msg.type === "ready" || msg.type === "pong") {
+        const via = state.connType === "ble" ? "BLE" : "USB";
+        if (msg.sensor) {
+          setStatus(`${via} ONLINE // AS7341 OK`, "ok");
+          showBanner("");
+          bounceEl(el.statusBadge, "animate__tada");
+        } else {
+          setStatus("CADÊ O SENSOR?!", "err");
+          showBanner("ESP32 acordou, mas o AS7341 sumiu do I2C (SDA 21 / SCL 22).", true);
+          el.opticalEye.classList.add("panic");
+        }
+        renderAll();
+        return;
+      }
+
+      if (msg.type === "start") {
+        state.activeMeta = {
+          timestamp: new Date().toLocaleString("pt-BR"),
+          gain: msg.gain,
+          atime: msg.atime,
+          astep: msg.astep,
+          lamp: msg.lamp,
+          count: 0
+        };
+        return;
+      }
+
+      if (msg.type === "sample" && Array.isArray(msg.ch) && msg.ch.length === 10) {
+        state.activeBatch.push(msg.ch);
+        if (state.activeMeta) state.activeMeta.count = state.activeBatch.length;
+        const pct = Math.round((msg.i / msg.n) * 100);
+        setLaserProgress(pct, true);
+
+        const label = state.activeTarget === "white" ? "BRANCO" : state.activeTarget === "dark" ? "ESCURO" : "AMOSTRA";
+        setStatus(`${label} ${msg.i}/${msg.n}`, "busy");
+
+        if (state.activeTarget === "sample") {
+          state.rawAvg = averageBatch(state.activeBatch);
+          state.rawReadings = state.activeBatch.map(r => [...r]);
+          state.lastMeta = { ...state.activeMeta };
+          renderAll();
+        }
+        return;
+      }
+
+      if (msg.type === "done") {
+        finalizeMeasurement();
+        return;
+      }
+
+      if (msg.type === "aborted") {
+        state.busy = false;
+        state.activeTarget = null;
+        setLaserProgress(0, false);
+        setStatus("ABORTADO", "ok");
+        el.moodQuote.textContent = "missão cancelada no meio do caminho.";
+        updateButtons();
+        return;
+      }
+
+      if (msg.type === "error") {
+        state.busy = false;
+        state.activeTarget = null;
+        setLaserProgress(0, false);
+        setStatus("ERRO", "err");
+        el.opticalEye.classList.add("panic");
+        showBanner("ESP32 RECLAMOU: " + (msg.msg || "erro misterioso"), true);
+        updateButtons();
+      }
+    }
+
+    function finalizeMeasurement() {
+      const target = state.activeTarget;
+      const batch = state.activeBatch;
+      const meta = state.activeMeta;
+
+      state.busy = false;
+      state.activeTarget = null;
+      setLaserProgress(100, false);
+      setTimeout(() => setLaserProgress(0, false), 900);
+
+      el.moodQuote.textContent = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+
+      if (batch.length > 0) {
+        const avg = averageBatch(batch);
+
+        if (target === "white") {
+          state.whiteRef = avg;
+          setStatus("BRANCO TRAVADO", "ok");
+          shootPhotonConfetti(["#ffffff", "#00f5d4", "#fee440"]);
+        } else if (target === "dark") {
+          state.darkRef = avg;
+          el.chkUseDark.checked = true;
+          setStatus("ESCURO TRAVADO", "ok");
+          shootPhotonConfetti(["#6d28d9", "#1e1b4b", "#94a3b8"]);
+        } else if (target === "sample") {
+          state.rawAvg = avg;
+          state.rawReadings = batch.map(r => [...r]);
+          state.lastMeta = { ...meta };
+
+          // Define cor dominante para os fótons de fundo
+          let maxIdx = 0;
+          for (let i = 1; i < 8; i++) {
+            if (avg[i] > avg[maxIdx]) maxIdx = i;
+          }
+          dominantColor = CHANNELS[maxIdx].color;
+
+          const mode = parseInt(el.mode.value, 10);
+          const useDark = el.chkUseDark.checked && state.darkRef !== null;
+          const metrics = computeMetrics(state.rawAvg, state.whiteRef, state.darkRef, useDark);
+          const name = (el.sampleName.value || "Amostra").trim();
+
+          state.history.push({
+            name,
+            mode,
+            meta: { ...meta },
+            rawReadings: batch.map(r => [...r]),
+            rawAvg: [...avg],
+            whiteRef: state.whiteRef ? [...state.whiteRef] : null,
+            darkRef: state.darkRef ? [...state.darkRef] : null,
+            useDark,
+            metrics
+          });
+          renderHistory();
+          setStatus("PRONTO", "ok");
+          shootPhotonConfetti();
+          bounceEl(el.chartCard, "animate__pulse");
+        }
+
+        checkSaturation();
+        renderAll();
+      } else {
+        setStatus("PRONTO", "ok");
+      }
+
+      updateButtons();
+    }
+
+    function checkSaturation() {
+      const warns = [];
+      if (state.rawAvg) {
+        const satS = state.rawAvg.map((v, i) => (v >= 65534 ? CHANNELS[i].label : null)).filter(Boolean);
+        if (satS.length) warns.push(`AMOSTRA FRITOU EM: ${satS.join(", ")}`);
+      }
+      if (state.whiteRef) {
+        const satW = state.whiteRef.map((v, i) => (v >= 65534 ? CHANNELS[i].label : null)).filter(Boolean);
+        if (satW.length) warns.push(`BRANCO FRITOU EM: ${satW.join(", ")}`);
+      }
+      if (warns.length) {
+        showBanner("OVERLOAD 65535 // " + warns.join(" | ") + " — abaixe o Ganho ou ATIME!", false);
+        el.opticalEye.classList.add("panic");
+        bounceEl(el.chartCard, "animate__headShake");
+      } else {
+        showBanner("");
+      }
+    }
+
+    // --- Conexão USB ---
+    async function readLoop() {
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (state.port && state.port.readable && state.keepReading) {
+        state.reader = state.port.readable.getReader();
+        try {
+          while (true) {
+            const { value, done } = await state.reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop();
+            for (const rawLine of lines) {
+              handleMessage(rawLine.replace(/\r/g, "").trim());
+            }
+          }
+        } catch (err) {
+          if (state.keepReading) {
+            logSerial("ERR", "Leitura USB caiu: " + err.message);
+            setStatus("ERRO USB", "err");
+            state.busy = false;
+            updateButtons();
+          }
+        } finally {
+          state.reader.releaseLock();
+          state.reader = null;
+        }
+      }
+    }
+
+    async function connectSerial() {
+      try {
+        const port = await navigator.serial.requestPort();
+        await port.open({ baudRate: BAUD_RATE });
+        state.connType = "usb";
+        state.port = port;
+        state.keepReading = true;
+        setStatus("ACORDANDO ESP32...", "busy");
+        logSerial("SYS", `USB aberta em ${BAUD_RATE} baud.`);
+        updateButtons();
+        readLoop();
+        setTimeout(() => sendLine("PING"), 350);
+      } catch (err) {
+        if (err.name !== "NotFoundError") alert("Erro USB: " + err.message);
+      }
+    }
+
+    // --- Conexão BLE ---
+    function onBleNotify(event) {
+      state.bleBuffer += bleDecoder.decode(event.target.value, { stream: true });
+      const lines = state.bleBuffer.split("\n");
+      state.bleBuffer = lines.pop();
+      for (const rawLine of lines) {
+        handleMessage(rawLine.replace(/\r/g, "").trim());
+      }
+    }
+
+    function onBleDisconnected() {
+      if (state.connType !== "ble") return;
+      state.connType = null;
+      state.bleDevice = null;
+      state.bleRxChar = null;
+      state.bleTxChar = null;
+      state.bleBuffer = "";
+      state.busy = false;
+      state.activeTarget = null;
+      setLaserProgress(0, false);
+      setStatus("OFFLINE");
+      logSerial("SYS", "BLE desconectado.");
+      updateButtons();
+      renderAll();
+    }
+
+    async function connectBle() {
+      try {
+        const device = await navigator.bluetooth.requestDevice({
+          filters: [{ namePrefix: "Espectrometro" }],
+          optionalServices: [BLE_SERVICE_UUID]
+        });
+
+        setStatus("CONECTANDO BLE...", "busy");
+        device.addEventListener("gattserverdisconnected", onBleDisconnected);
+
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService(BLE_SERVICE_UUID);
+        const rxChar = await service.getCharacteristic(BLE_RX_UUID);
+        const txChar = await service.getCharacteristic(BLE_TX_UUID);
+
+        await txChar.startNotifications();
+        txChar.addEventListener("characteristicvaluechanged", onBleNotify);
+
+        state.connType = "ble";
+        state.bleDevice = device;
+        state.bleRxChar = rxChar;
+        state.bleTxChar = txChar;
+        state.bleBuffer = "";
+
+        logSerial("SYS", `BLE conectado: ${device.name}`);
+        updateButtons();
+        setTimeout(() => sendLine("PING"), 350);
+      } catch (err) {
+        setStatus("OFFLINE");
+        if (err.name !== "NotFoundError") alert("Erro BLE: " + err.message);
+      }
+    }
+
+    async function disconnectAll() {
+      const mode = state.connType;
+      state.busy = false;
+      state.activeTarget = null;
+      setLaserProgress(0, false);
+
+      if (mode === "usb") {
+        state.keepReading = false;
+        try {
+          if (state.reader) await state.reader.cancel();
+          await state.writeChain;
+          if (state.port) await state.port.close();
+        } catch (_) {}
+        state.port = null;
+        state.connType = null;
+        setStatus("OFFLINE");
+        logSerial("SYS", "USB desconectada.");
+        updateButtons();
+        renderAll();
+      } else if (mode === "ble") {
+        try {
+          if (state.bleTxChar) {
+            state.bleTxChar.removeEventListener("characteristicvaluechanged", onBleNotify);
+            await state.bleTxChar.stopNotifications();
+          }
+          if (state.bleDevice && state.bleDevice.gatt.connected) {
+            state.bleDevice.gatt.disconnect();
+          }
+        } catch (_) {}
+        onBleDisconnected();
+      }
+    }
+
+    // --- Cálculos ---
+    function averageBatch(batch) {
+      const avg = new Array(10).fill(0);
+      for (const row of batch) {
+        for (let i = 0; i < 10; i++) avg[i] += row[i];
+      }
+      return avg.map(s => s / batch.length);
+    }
+
+    function computeMetrics(raw, white, dark, useDark) {
+      const fluor = new Array(10).fill(null);
+      const trans = new Array(10).fill(null);
+      const abs   = new Array(10).fill(null);
+
+      if (!raw || !white) return { fluor, trans, abs };
+
+      for (let i = 0; i < 10; i++) {
+        const d = (useDark && dark) ? dark[i] : 0;
+        const rAdj = raw[i] - d;
+        const wAdj = white[i] - d;
+
+        fluor[i] = rAdj - wAdj;
+        if (wAdj > 0) {
+          const t = rAdj / wAdj;
+          trans[i] = t;
+          abs[i] = t > 0 ? -Math.log10(t) : null;
+        }
+      }
+      return { fluor, trans, abs };
+    }
+
+    // --- Gráfico ---
+    let chart = null;
+
+    const bgPlugin = {
+      id: "customCanvasBackgroundColor",
+      beforeDraw: (chartInstance) => {
+        const ctx = chartInstance.canvas.getContext("2d");
+        const bg = getComputedStyle(document.body).getPropertyValue("--chart-bg").trim() || "#0b0a18";
+        ctx.save();
+        ctx.globalCompositeOperation = "destination-over";
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, chartInstance.width, chartInstance.height);
+        ctx.restore();
+      }
+    };
+
+    function getChartType() {
+      return document.querySelector('input[name="chartType"]:checked').value;
+    }
+
+    function initChart() {
+      const ctx = document.getElementById("spectrumChart").getContext("2d");
+      chart = new Chart(ctx, {
+        type: getChartType(),
+        data: { labels: [], datasets: [{ label: "Sinal", data: [] }] },
+        plugins: [bgPlugin],
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 240 },
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: "#d4fff7" }, grid: { color: "rgba(0,245,212,0.14)" } },
+            y: { beginAtZero: true, ticks: { color: "#d4fff7" }, grid: { color: "rgba(0,245,212,0.14)" } }
+          }
+        }
+      });
+    }
+
+    function renderAll() {
+      const mode    = parseInt(el.mode.value, 10);
+      const cfg     = MODES[mode];
+      const useW    = el.chkUseWhite.checked && state.whiteRef !== null;
+      const useD    = el.chkUseDark.checked && state.darkRef !== null;
+      const metrics = computeMetrics(state.rawAvg, state.whiteRef, state.darkRef, useD);
+
+      let plotData = state.rawAvg || state.whiteRef || new Array(10).fill(0);
+      let yLabel   = state.rawAvg ? "Contagem Bruta (ADC)" : (state.whiteRef ? "Branco de Referência (ADC)" : "Contagem Bruta (ADC)");
+      let title    = state.rawAvg ? "ESPECTRO — DADO BRUTO" : (state.whiteRef ? "ESPECTRO — BRANCO" : `ESPECTRO — ${cfg.short.toUpperCase()}`);
+
+      if (useW && state.rawAvg) {
+        plotData = metrics[cfg.key];
+        yLabel   = cfg.yLabel;
+        title    = `ESPECTRO — ${cfg.short.toUpperCase()}`;
+        if (useD) title += " [ESCURO OFF]";
+      }
+      el.chartTitle.textContent = title;
+
+      // Atualiza barra luminosa ao vivo dos 8 canais visíveis
+      const stripSpans = el.liveStrip.querySelectorAll("span");
+      const visVals = plotData.slice(0, 8).map(v => Math.max(0, Number(v) || 0));
+      const maxVis = Math.max(...visVals, 0.0001);
+      stripSpans.forEach((sp, i) => {
+        const norm = visVals[i] / maxVis;
+        sp.style.opacity = (0.18 + norm * 0.82).toFixed(2);
+        sp.style.filter = norm > 0.6 ? "brightness(1.3)" : "none";
+      });
+
+      const count   = el.chkShowExtra.checked ? 10 : 8;
+      const sliceCh = CHANNELS.slice(0, count);
+      const sliceY  = plotData.slice(0, count);
+      const type    = getChartType();
+
+      if (chart.config.type !== type) {
+        chart.destroy();
+        initChart();
+      }
+
+      const styles = getComputedStyle(document.body);
+      const gridColor = styles.getPropertyValue("--chart-grid").trim();
+      const textColor = styles.getPropertyValue("--chart-text").trim();
+      const accentColor = styles.getPropertyValue("--border").trim();
+
+      chart.data.labels = sliceCh.map(c => c.label);
+      chart.data.datasets = [{
+        label: yLabel,
+        data: sliceY,
+        backgroundColor: type === "bar" ? sliceCh.map(c => c.color) : "rgba(0, 245, 212, 0.16)",
+        borderColor: type === "bar" ? sliceCh.map(c => c.color) : accentColor,
+        pointBackgroundColor: sliceCh.map(c => c.color),
+        pointRadius: type === "line" ? 6 : 0,
+        borderWidth: 2,
+        tension: 0.3,
+        fill: type === "line"
+      }];
+      chart.options.scales.x.ticks.color = textColor;
+      chart.options.scales.x.grid.color = gridColor;
+      chart.options.scales.y.ticks.color = textColor;
+      chart.options.scales.y.grid.color = gridColor;
+      chart.options.scales.y.title = { display: true, text: yLabel, color: textColor };
+      chart.options.scales.y.beginAtZero = !(useW && mode === 0);
+      chart.update();
+
+      if (state.lastMeta) {
+        el.metaInfo.innerHTML =
+          `<span><strong>Última captura:</strong> ${state.lastMeta.timestamp}</span>` +
+          `<span><strong>Ganho:</strong> ${state.lastMeta.gain}x</span>` +
+          `<span><strong>ATIME:</strong> ${state.lastMeta.atime}</span>` +
+          `<span><strong>ASTEP:</strong> ${state.lastMeta.astep}</span>` +
+          `<span><strong>Leituras:</strong> ${state.lastMeta.count}</span>`;
+      } else {
+        el.metaInfo.innerHTML = `<span>Hardware: ${state.connType ? "acordado, esperando amostra" : "dormindo profundamente"}</span>`;
+      }
+
+      const rows = [
+        { name: "Dado bruto", values: state.rawAvg, digits: 2, checkSat: true },
+        { name: "Branco", values: state.whiteRef, digits: 2, checkSat: true },
+        { name: "Escuro", values: state.darkRef, digits: 2 },
+        { name: cfg.tableLabel, values: metrics[cfg.key], digits: cfg.digits }
+      ];
+
+      el.tableBody.innerHTML = rows.map(r => {
+        const cells = CHANNELS.map((_, i) => {
+          const v = r.values ? r.values[i] : null;
+          if (v === null || v === undefined || Number.isNaN(v)) return "<td>—</td>";
+          const cls = r.checkSat && v >= 65534 ? ' class="sat"' : "";
+          return `<td${cls}>${v.toFixed(r.digits).replace(".", ",")}</td>`;
+        }).join("");
+        return `<tr><td>${r.name}</td>${cells}</tr>`;
+      }).join("");
+    }
+
+    function renderHistory() {
+      el.histCount.textContent = String(state.history.length);
+      updateButtons();
+      if (state.history.length === 0) {
+        el.historyList.innerHTML = '<div style="padding:8px; color:var(--muted);">Vazio por enquanto.</div>';
+        return;
+      }
+      el.historyList.innerHTML = state.history.map((item, idx) => `
+        <div class="history-item">
+          <span><strong>${item.name}</strong> · ${MODES[item.mode].short.split(" ")[0]} (${item.meta.timestamp.split(" ")[1] || ""})</span>
+          <button class="btn-secondary" style="padding:2px 6px; font-size:10.5px;" onclick="loadHistory(${idx})">Ver</button>
+        </div>
+      `).reverse().join("");
+    }
+
+    window.loadHistory = function(idx) {
+      const item = state.history[idx];
+      if (!item) return;
+      state.rawAvg = [...item.rawAvg];
+      state.rawReadings = item.rawReadings.map(r => [...r]);
+      state.lastMeta = { ...item.meta };
+      el.sampleName.value = item.name;
+      el.mode.value = String(item.mode);
+      renderAll();
+    };
+
+    // --- Exportação CSV (mantida limpa para Excel/Origin) ---
+    function fmtPt(v, d = 5) {
+      if (v === null || v === undefined || Number.isNaN(v)) return "";
+      return Number(v).toFixed(d).replace(".", ",");
+    }
+
+    function cleanCell(str) {
+      return String(str).replace(/[;\r\n]/g, "_");
+    }
+
+    function downloadCsv(filename, content) {
+      const blob = new Blob(["\uFEFF" + content], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCurrentCsv() {
+      if (!state.rawAvg) return;
+      const mode    = parseInt(el.mode.value, 10);
+      const cfg     = MODES[mode];
+      const useDark = el.chkUseDark.checked && state.darkRef !== null;
+      const metrics = computeMetrics(state.rawAvg, state.whiteRef, state.darkRef, useDark);
+      const name    = cleanCell((el.sampleName.value || "amostra").trim());
+      const header  = ["Parametro", ...CHANNELS.map(c => c.label)].join(";");
+
+      const lines = [
+        `Amostra;${name}`,
+        `Modo;${cfg.csvLabel}`,
+        `Data_Hora;${state.lastMeta?.timestamp || new Date().toLocaleString("pt-BR")}`,
+        `Ganho_HW;${state.lastMeta?.gain || el.gain.value}`,
+        `ATIME_HW;${state.lastMeta?.atime || el.atime.value}`,
+        `ASTEP_HW;${state.lastMeta?.astep || el.astep.value}`,
+        `Subtracao_Escuro;${useDark ? "Sim" : "Nao"}`,
+        "",
+        header,
+        ["Dado_bruto_media", ...state.rawAvg.map(v => fmtPt(v, 4))].join(";"),
+        ["Branco", ...(state.whiteRef ? state.whiteRef.map(v => fmtPt(v, 4)) : new Array(10).fill(""))].join(";"),
+        ["Escuro", ...(state.darkRef ? state.darkRef.map(v => fmtPt(v, 4)) : new Array(10).fill(""))].join(";"),
+        [cfg.csvLabel, ...metrics[cfg.key].map(v => fmtPt(v, cfg.csvDigits))].join(";"),
+        "",
+        ["Leitura_Individual", ...CHANNELS.map(c => c.label)].join(";"),
+        ...state.rawReadings.map((r, i) => [`Medida_${i + 1}`, ...r.map(v => fmtPt(v, 2))].join(";"))
+      ];
+      downloadCsv(`${name.replace(/\s+/g, "_")}.csv`, lines.join("\r\n"));
+    }
+
+    function exportAllCsv() {
+      if (state.history.length === 0) return;
+      const header = [
+        "Amostra", "Data_Hora", "Ganho_HW", "ATIME_HW", "ASTEP_HW",
+        "Escuro_Subtraido", "Tipo_Linha", ...CHANNELS.map(c => c.label)
+      ].join(";");
+
+      const lines = [header];
+      for (const item of state.history) {
+        const cfg = MODES[item.mode];
+        const base = [
+          cleanCell(item.name),
+          item.meta.timestamp,
+          item.meta.gain,
+          item.meta.atime,
+          item.meta.astep,
+          item.useDark ? "Sim" : "Nao"
+        ];
+        lines.push([...base, "Dado_Bruto", ...item.rawAvg.map(v => fmtPt(v, 4))].join(";"));
+        if (item.whiteRef) {
+          lines.push([...base, "Branco", ...item.whiteRef.map(v => fmtPt(v, 4))].join(";"));
+        }
+        if (item.darkRef && item.useDark) {
+          lines.push([...base, "Escuro", ...item.darkRef.map(v => fmtPt(v, 4))].join(";"));
+        }
+        if (item.whiteRef) {
+          lines.push([...base, cfg.csvLabel, ...item.metrics[cfg.key].map(v => fmtPt(v, cfg.csvDigits))].join(";"));
+        }
+      }
+      downloadCsv("sessao_espectrometro.csv", lines.join("\r\n"));
+    }
+
+    // --- Eventos ---
+    el.btnConnect.addEventListener("click", connectSerial);
+    el.btnConnectBle.addEventListener("click", connectBle);
+    el.btnDisconnect.addEventListener("click", disconnectAll);
+    el.btnSample.addEventListener("click", () => startMeasurement("sample", true));
+    el.btnWhite.addEventListener("click", () => startMeasurement("white", true));
+    el.btnDark.addEventListener("click", () => startMeasurement("dark", false));
+    el.btnStop.addEventListener("click", () => sendLine("STOP"));
+
+    el.btnClearCal.addEventListener("click", () => {
+      state.whiteRef = null;
+      state.darkRef = null;
+      el.chkUseDark.checked = false;
+      checkSaturation();
+      updateButtons();
+      renderAll();
+    });
+
+    el.btnExportCsv.addEventListener("click", exportCurrentCsv);
+    el.btnExportAll.addEventListener("click", exportAllCsv);
+    el.btnExportPng.addEventListener("click", () => {
+      const a = document.createElement("a");
+      a.href = chart.toBase64Image();
+      a.download = `${(el.sampleName.value || "espectro").trim().replace(/\s+/g, "_")}.png`;
+      a.click();
+    });
+
+    [el.mode, el.chkUseWhite, el.chkUseDark, el.chkShowExtra].forEach(node => {
+      node.addEventListener("change", renderAll);
+    });
+    document.querySelectorAll('input[name="chartType"]').forEach(r => {
+      r.addEventListener("change", renderAll);
+    });
+
+    initChart();
+    updateButtons();
+    renderAll();
+  </script>
+</body>
+</html>
